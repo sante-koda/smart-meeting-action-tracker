@@ -2,13 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { Inter } from "next/font/google";
-import { Database, ShieldCheck, ServerCrash, Layers } from "lucide-react";
+import { Database, ShieldCheck, ServerCrash } from "lucide-react";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 interface DbStatusPayload {
   pgvector_registered: boolean;
-  database_tables: string[];
 }
 
 export default function DatabaseVerificationPanel() {
@@ -17,7 +16,7 @@ export default function DatabaseVerificationPanel() {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    fetch("http://localhost:8000/api/v1/system/db-status/")
+    fetch("/api/v1/system/db-status/")
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP System Error Code: ${res.status}`);
         return res.json();
@@ -72,29 +71,7 @@ export default function DatabaseVerificationPanel() {
               </div>
             </div>
 
-            {/* Table Matrix Compilation Mapping Display Blocks */}
-            <div>
-              <div className="flex items-center space-x-2 mb-3">
-                <Layers className="w-4 h-4 text-neutral-500" />
-                <h2 className="text-xs font-bold uppercase tracking-widest opacity-70">
-                  Target Table Schemas (3NF Layout)
-                </h2>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-xs">
-                {data.database_tables.map((table) => (
-                  <div 
-                    key={table} 
-                    className="p-3 border border-[#e3e2df] bg-[#faf9f5] flex items-center justify-between"
-                  >
-                    <span className="font-bold text-neutral-800">{table}</span>
-                    <span className="text-[10px] uppercase text-emerald-600 font-sans tracking-wider bg-emerald-50 px-2 py-0.5">
-                      Mounted
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+
             
           </div>
         )}

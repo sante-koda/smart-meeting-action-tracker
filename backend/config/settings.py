@@ -13,7 +13,7 @@ SECRET_KEY = env('SECRET_KEY')
 
 CELERY_ENABLED = env.bool('CELERY_ENABLED', default=True)
 
-for required_var in ['SECRET_KEY']:
+for required_var in ['DATABASE_URL', 'SECRET_KEY']:
     if not os.environ.get(required_var) and not env.str(required_var, default=''):
         raise ImproperlyConfigured(
             f"CRITICAL CONFIGURATION ERROR: The required environment variable '{required_var}' "
@@ -21,14 +21,7 @@ for required_var in ['SECRET_KEY']:
         )
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'smat_db',
-        'USER': 'postgres',
-        'PASSWORD': 'local_secure_dev_password',
-        'HOST': '127.0.0.1',
-        'PORT': '5432',
-    }
+    'default': env.db('DATABASE_URL')
 }
 
 if CELERY_ENABLED:
