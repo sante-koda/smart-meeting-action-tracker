@@ -22,6 +22,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## In Progress
 
+- [x] Unit 4: Public Registration & Google OAuth2 Authentication — Google OAuth2 backend (oauth_services.py, views, urls), google_id migration, frontend login page with sign-in/register tabs and Google button, AuthContext, djangorestframework-simplejwt integration, google-auth and requests dependencies.
 - [x] Issue 1: Reverted DATABASES to environment-driven via `env.db('DATABASE_URL')`, added DATABASE_URL back to required vars, removed hardcoded credentials.
 - [x] Issue 2: Secured db-status endpoint with IsAdminUser, DEBUG-gated URL registration, wrapped in try/except, removed table name exposure.
 - [x] Issue 3: Migration ordering fixed — renamed to `0001_enable_pgvector` (extension first) with `0002_initial` depending on it.
