@@ -13,7 +13,7 @@ SECRET_KEY = env('SECRET_KEY')
 
 CELERY_ENABLED = env.bool('CELERY_ENABLED', default=True)
 
-for required_var in ['DATABASE_URL', 'SECRET_KEY']:
+for required_var in ['SECRET_KEY']:
     if not os.environ.get(required_var) and not env.str(required_var, default=''):
         raise ImproperlyConfigured(
             f"CRITICAL CONFIGURATION ERROR: The required environment variable '{required_var}' "
@@ -21,7 +21,14 @@ for required_var in ['DATABASE_URL', 'SECRET_KEY']:
         )
 
 DATABASES = {
-    'default': env.db('DATABASE_URL')
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'smat_db',
+        'USER': 'postgres',
+        'PASSWORD': 'local_secure_dev_password',
+        'HOST': '127.0.0.1',
+        'PORT': '5432',
+    }
 }
 
 if CELERY_ENABLED:
@@ -34,6 +41,8 @@ if CELERY_ENABLED:
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
+AUTH_USER_MODEL = 'authentication.User'
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -41,6 +50,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
+    'apps.authentication',
+    'apps.meetings',
+    'apps.tasks',
 ]
 
 MIDDLEWARE = [
