@@ -1,0 +1,17 @@
+from django.contrib import admin
+from django.urls import path
+from django.http import JsonResponse
+
+
+def local_health_check(request):
+    return JsonResponse({
+        "status": "online",
+        "service": "smat-backend-core",
+        "environment": "native-workstation"
+    })
+
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('api/health/', local_health_check),
+]
