@@ -1,7 +1,10 @@
+import logging
 from django.conf import settings
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from rest_framework.exceptions import AuthenticationFailed
+
+logger = logging.getLogger(__name__)
 
 def validate_google_id_token(token_string: str) -> dict:
     try:
@@ -16,4 +19,5 @@ def validate_google_id_token(token_string: str) -> dict:
 
         return id_info
     except Exception as exc:
-        raise AuthenticationFailed(f"Cryptographic identity proof verification rejected: {str(exc)}")
+        logger.exception("Google ID token verification failed")
+        raise AuthenticationFailed("Invalid Google ID token")

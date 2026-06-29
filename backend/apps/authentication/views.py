@@ -1,16 +1,15 @@
 import uuid
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from apps.authentication.models import User, Project
 from apps.authentication.oauth_services import validate_google_id_token
 from apps.authentication.auth_utils import set_refresh_cookie
 from apps.meetings.models import Meeting
-from apps.authentication.models import TranscriptSegment
 from apps.authentication.tasks import execute_async_meeting_processing_pipeline
 
 
@@ -77,6 +76,37 @@ def google_oauth_authenticate(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+def invite_register(request):
+    username = request.data.get("username")
+    email = request.data.get("email")
+    password = request.data.get("password")
+    token = request.data.get("token")
+
+    if not all([username, email, password, token]):
+        return Response({"detail": "Missing required fields: username, email, password, token."}, status=400)
+
+    if User.objects.filter(username=username).exists():
+        return Response({"detail": "Username already taken."}, status=400)
+    if User.objects.filter(email=email).exists():
+        return Response({"detail": "An account with this email already exists."}, status=400)
+
+    with transaction.atomic():
+        new_workspace = Project.objects.create(
+            name=f"{username}'s Workspace"
+        )
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            project=new_workspace,
+            role='MEMBER'
+        )
+
+    return Response({"detail": "Registration successful. Please sign in."}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def initiate_meeting_analysis_job(request):
     """
     Instantiates an analysis tracking row, shifts state to AWAITING_CONTEXT,
@@ -86,6 +116,7 @@ def initiate_meeting_analysis_job(request):
     
     meeting = Meeting.objects.create(
         title=title,
+        project=request.user.project,
         processing_status='AWAITING_CONTEXT'
     )
     
@@ -99,39 +130,17 @@ def initiate_meeting_analysis_job(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def query_meeting_analysis_status(request, meeting_id):
     """
     Exposes an explicit long-polling status resolution checkpoint interface.
     """
     meeting = get_object_or_404(Meeting, id=meeting_id)
+    if meeting.project != request.user.project:
+        return Response({"detail": "You do not have access to this meeting."}, status=403)
     return Response({
         "meeting_id": str(meeting.id),
         "title": meeting.title,
         "processing_status": meeting.processing_status,
         "error_log": meeting.error_log
-    }, status=200)
-
-
-class TranscriptSegmentOutboundSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = TranscriptSegment
-        fields = ['id', 'start_time', 'end_time', 'speaker_label', 'text', 'created_at']
-
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def fetch_incremental_transcript_stream(request, meeting_id):
-    """
-    Returns full chronological segment indices recorded for a meeting tracking reference target.
-    Can be polled incrementally to stream live text sequences into the frontend layout view dashboard.
-    """
-    meeting = get_object_or_404(Meeting, id=meeting_id)
-    segments_queryset = meeting.transcript_segments.all().order_by('start_time')
-
-    return Response({
-        "meeting_id": str(meeting.id),
-        "title": meeting.title,
-        "processing_status": meeting.processing_status,
-        "segments": TranscriptSegmentOutboundSerializer(segments_queryset, many=True).data
     }, status=200)

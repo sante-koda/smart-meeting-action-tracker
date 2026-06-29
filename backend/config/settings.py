@@ -13,7 +13,7 @@ SECRET_KEY = env('SECRET_KEY')
 
 CELERY_ENABLED = env.bool('CELERY_ENABLED', default=True)
 
-for required_var in ['DATABASE_URL', 'SECRET_KEY']:
+for required_var in ['DATABASE_URL', 'SECRET_KEY', 'GOOGLE_OAUTH_CLIENT_ID']:
     if not os.environ.get(required_var) and not env.str(required_var, default=''):
         raise ImproperlyConfigured(
             f"CRITICAL CONFIGURATION ERROR: The required environment variable '{required_var}' "
@@ -51,6 +51,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'config.middleware.WebAssemblyIsolationMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -96,7 +97,14 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 if CELERY_ENABLED:
-    CELERY_BROKER_URL = env('REDIS_URL')
-    CELERY_RESULT_BACKEND = env('REDIS_URL')
+    # Celery Infrastructure Settings
+    CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://127.0.0.1:6379/0')
+    CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'redis://127.0.0.1:6379/0')
+    CELERY_ACCEPT_CONTENT = ['json']
+    CELERY_TASK_SERIALIZER = 'json'
+    CELERY_RESULT_SERIALIZER = 'json'
+    CELERY_TIMEZONE = 'UTC'
+    CELERY_TASK_TRACK_STARTED = True
+    CELERY_TASK_TIME_LIMIT = 900 # Hard ceiling execution cut-off boundary limit of 15 minutes
 
-GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', 'your-local-dev-client-id.apps.googleusercontent.com')
+GOOGLE_OAUTH_CLIENT_ID = env('GOOGLE_OAUTH_CLIENT_ID')

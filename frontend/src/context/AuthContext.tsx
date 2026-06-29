@@ -13,7 +13,12 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSessionState] = useState<string | null>(null);
+  const [session, setSessionState] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('smat_access');
+    }
+    return null;
+  });
 
   const setSession = useCallback((token: string | null) => {
     setSessionState(token);

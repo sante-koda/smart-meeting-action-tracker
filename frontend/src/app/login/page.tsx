@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Inter } from "next/font/google";
 import { useAuth } from "@/context/AuthContext";
@@ -21,13 +21,56 @@ export default function EnhancedSecurityPortal() {
   const [password, setPassword] = useState<string>("");
   const [uiError, setUiError] = useState<string | null>(null);
 
+  const handleGoogleCredential = useCallback(async (credential: string) => {
+    setUiError(null);
+    try {
+      const response = await fetch("/api/v1/auth/google/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_token: credential }),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.json();
+        throw new Error(errorBody.detail || "Google authentication rejected.");
+      }
+
+      const responseData = await response.json();
+      setSession(responseData.access);
+      router.push("/dashboard");
+    } catch (err: any) {
+      setUiError(err.message);
+    }
+  }, [router, setSession]);
+
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({
+          client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!,
+          callback: (response: { credential: string }) => {
+            handleGoogleCredential(response.credential);
+          },
+        });
+      }
+    };
+    document.body.appendChild(script);
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, [handleGoogleCredential]);
+
   const executingNativeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setUiError(null);
 
     const targetEndpoint = authMode === "SIGN_IN"
-      ? "http://localhost:8000/api/v1/auth/token/"
-      : "http://localhost:8000/api/v1/auth/invite/register/";
+      ? "/api/v1/auth/token/"
+      : "/api/v1/auth/invite/register/";
 
     const payload = authMode === "SIGN_IN"
       ? { username, password }
@@ -58,27 +101,9 @@ export default function EnhancedSecurityPortal() {
     }
   };
 
-  const executeMockGoogleFlow = async () => {
-    setUiError(null);
-    try {
-      const simulatedGoogleJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.simulated_id_token_payload";
-
-      const response = await fetch("http://localhost:8000/api/v1/auth/google/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id_token: simulatedGoogleJwt })
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.json();
-        throw new Error(errorBody.detail || "Google authentication rejected.");
-      }
-
-      const responseData = await response.json();
-      setSession(responseData.access);
-      router.push("/dashboard");
-    } catch (err: any) {
-      setUiError(err.message);
+  const executeMockGoogleFlow = () => {
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.prompt();
     }
   };
 
