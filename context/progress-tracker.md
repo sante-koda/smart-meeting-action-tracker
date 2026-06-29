@@ -22,10 +22,18 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## In Progress
 
-- [x] Issue 1: Reverted DATABASES to environment-driven via `env.db('DATABASE_URL')`, added DATABASE_URL back to required vars, removed hardcoded credentials.
-- [x] Issue 2: Secured db-status endpoint with IsAdminUser, DEBUG-gated URL registration, wrapped in try/except, removed table name exposure.
-- [x] Issue 3: Migration ordering fixed — renamed to `0001_enable_pgvector` (extension first) with `0002_initial` depending on it.
-- [x] Issue 4: Replaced hardcoded origin with relative path, added Next.js rewrite proxy to backend.
+- [ ] Unit 4: Public Registration & Google OAuth2 Authentication — Google OAuth2 backend (oauth_services.py, views, urls), google_id migration, frontend login page with sign-in/register tabs and Google button, AuthContext, djangorestframework-simplejwt integration, google-auth and requests dependencies.
+- [ ] Unit 5: Client-Side Audio Capturing & WebAssembly Transcoding — next.config.mjs headers, audio types, WebAssemblyIsolationMiddleware, diagnostic endpoint, ffmpeg Web Worker, AudioCaptureSuite component, dashboard page mount, @ffmpeg/ffmpeg and @ffmpeg/util dependencies.
+- [ ] Unit 6: Local Asynchronous Processing Grid (Redis & Celery) — processing_status/error_log migration on Meeting, Celery config with Redis broker, celery.py app, tasks.py with execute_async_meeting_processing_pipeline, grid dispatch/status API views and routes, ProcessingMonitor frontend component, celery==5.4.0 and redis==5.0.4 deps.
+- [x] Issue 1 (code review): Bad imports in views.py resolved — `execute_async_meeting_processing_pipeline` exists in `apps.authentication.tasks`, `TranscriptSegment` import removed.
+- [x] Issue 2 (code review): Meeting views now match model schema — `processing_status`/`error_log` exist on model, `project` FK provided on creation.
+- [x] Issue 3 (code review): Added `google_id` to User model (CharField, nullable, unique, db_index), deleted conflicting migration 0003.
+- [x] Issue 4 (code review): Added `TokenObtainPairView` at `/api/v1/auth/token/`, `TokenRefreshView`, and `invite_register` view at `/api/v1/auth/invite/register/`. Frontend updated to use relative paths via rewrite proxy.
+- [x] Issue 5: Frontend Google sign-in — integrate GIS to obtain real credential, remove simulated JWT placeholder.
+- [x] Issue 6: Meeting endpoints — change AllowAny to IsAuthenticated, add object-level project authorization.
+- [x] Issue 7: Auth state rehydration — initialize session from localStorage on mount.
+- [x] Issue 8: GOOGLE_OAUTH_CLIENT_ID — add to required env validation, remove placeholder default.
+- [x] Issue 9: Token verification errors — log server-side, return generic client message.
 
 ## Open Questions
 

@@ -1,0 +1,146 @@
+import uuid
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from apps.authentication.models import User, Project
+from apps.authentication.oauth_services import validate_google_id_token
+from apps.authentication.auth_utils import set_refresh_cookie
+from apps.meetings.models import Meeting
+from apps.authentication.tasks import execute_async_meeting_processing_pipeline
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def media_subsystem_diagnostic_ping(request):
+    """
+    Returns environmental parameters to verify backend configuration readiness.
+    """
+    return Response({
+        "status": "online",
+        "subsystem_scope": "client_side_transcoding_sandbox",
+        "coop_header_active": True,
+        "coep_header_active": True
+    }, status=200)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def google_oauth_authenticate(request):
+    token_string = request.data.get("id_token")
+    if not token_string:
+        return Response({"detail": "Missing mandatory Google ID Token assertion string."}, status=400)
+
+    profile_data = validate_google_id_token(token_string)
+
+    google_email = profile_data.get("email")
+    google_sub_id = profile_data.get("sub")
+    first_name = profile_data.get("given_name", "")
+    last_name = profile_data.get("family_name", "")
+
+    with transaction.atomic():
+        user = User.objects.filter(google_id=google_sub_id).first()
+
+        if not user:
+            if User.objects.filter(email=google_email).exists():
+                return Response({"detail": "An account linked with this email address already exists."}, status=400)
+
+            new_workspace = Project.objects.create(
+                name=f"{first_name}'s Workspace" if first_name else "Personal Workspace"
+            )
+
+            user = User.objects.create_user(
+                username=f"google_{google_sub_id[:12]}",
+                email=google_email,
+                password=str(uuid.uuid4()),
+                first_name=first_name,
+                last_name=last_name,
+                project=new_workspace,
+                role='LEADER',
+                google_id=google_sub_id
+            )
+
+    refresh = RefreshToken.for_user(user)
+    response = Response({
+        "access": str(refresh.access_token),
+        "user_id": str(user.id),
+        "username": user.username,
+        "project_id": str(user.project.id) if user.project else None
+    }, status=200)
+
+    return set_refresh_cookie(response, str(refresh))
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def invite_register(request):
+    username = request.data.get("username")
+    email = request.data.get("email")
+    password = request.data.get("password")
+    token = request.data.get("token")
+
+    if not all([username, email, password, token]):
+        return Response({"detail": "Missing required fields: username, email, password, token."}, status=400)
+
+    if User.objects.filter(username=username).exists():
+        return Response({"detail": "Username already taken."}, status=400)
+    if User.objects.filter(email=email).exists():
+        return Response({"detail": "An account with this email already exists."}, status=400)
+
+    with transaction.atomic():
+        new_workspace = Project.objects.create(
+            name=f"{username}'s Workspace"
+        )
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            project=new_workspace,
+            role='MEMBER'
+        )
+
+    return Response({"detail": "Registration successful. Please sign in."}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def initiate_meeting_analysis_job(request):
+    """
+    Instantiates an analysis tracking row, shifts state to AWAITING_CONTEXT,
+    and forwards the processing load directly to the Redis background worker pool.
+    """
+    title = request.data.get("title", "Automated Operational Audit Sync")
+    
+    meeting = Meeting.objects.create(
+        title=title,
+        project=request.user.project,
+        processing_status='AWAITING_CONTEXT'
+    )
+    
+    execute_async_meeting_processing_pipeline.delay(str(meeting.id))
+    
+    return Response({
+        "meeting_id": str(meeting.id),
+        "title": meeting.title,
+        "processing_status": meeting.processing_status
+    }, status=202)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def query_meeting_analysis_status(request, meeting_id):
+    """
+    Exposes an explicit long-polling status resolution checkpoint interface.
+    """
+    meeting = get_object_or_404(Meeting, id=meeting_id)
+    if meeting.project != request.user.project:
+        return Response({"detail": "You do not have access to this meeting."}, status=403)
+    return Response({
+        "meeting_id": str(meeting.id),
+        "title": meeting.title,
+        "processing_status": meeting.processing_status,
+        "error_log": meeting.error_log
+    }, status=200)
