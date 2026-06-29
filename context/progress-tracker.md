@@ -4,7 +4,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Unit 1: Monorepo Workspace Initialization (Complete)
+- Code Review Issues Resolution (In Progress)
 
 ## Current Goal
 
@@ -16,7 +16,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## In Progress
 
-- None yet.
+- Code Review Issues Resolution (5 issues from current-issues.md)
 
 ## Next Up
 

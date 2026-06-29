@@ -11,7 +11,9 @@ environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 DEBUG = env('DEBUG')
 SECRET_KEY = env('SECRET_KEY')
 
-for required_var in ['DATABASE_URL', 'REDIS_URL', 'SECRET_KEY']:
+CELERY_ENABLED = env.bool('CELERY_ENABLED', default=True)
+
+for required_var in ['DATABASE_URL', 'SECRET_KEY']:
     if not os.environ.get(required_var) and not env.str(required_var, default=''):
         raise ImproperlyConfigured(
             f"CRITICAL CONFIGURATION ERROR: The required environment variable '{required_var}' "
@@ -22,7 +24,15 @@ DATABASES = {
     'default': env.db('DATABASE_URL')
 }
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+if CELERY_ENABLED:
+    for required_var in ['REDIS_URL']:
+        if not os.environ.get(required_var) and not env.str(required_var, default=''):
+            raise ImproperlyConfigured(
+                f"CRITICAL CONFIGURATION ERROR: The required environment variable '{required_var}' "
+                f"is missing from the local configuration sheet. Ensure native services are configured on localhost."
+            )
+
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -79,5 +89,6 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CELERY_BROKER_URL = env('REDIS_URL')
-CELERY_RESULT_BACKEND = env('REDIS_URL')
+if CELERY_ENABLED:
+    CELERY_BROKER_URL = env('REDIS_URL')
+    CELERY_RESULT_BACKEND = env('REDIS_URL')
