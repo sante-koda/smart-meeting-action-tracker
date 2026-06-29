@@ -3,8 +3,9 @@ djangorestframework==3.15.1
 psycopg2-binary==2.9.9
 pgvector==0.2.5
 django-environ>=0.11.2
-celery>=5.3.6
-redis>=5.0.1
+celery==5.4.0
+redis==5.0.4
 google-auth==2.29.0
 requests==2.32.2
 djangorestframework-simplejwt==5.3.1
+faster-whisper==1.0.3
