@@ -1,6 +1,8 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path
 from django.http import JsonResponse
+from apps.tasks.views import database_table_inventory
 
 
 def local_health_check(request):
@@ -15,3 +17,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', local_health_check),
 ]
+
+if settings.DEBUG:
+    urlpatterns += [
+        path('api/v1/system/db-status/', database_table_inventory, name='system-db-status'),
+    ]

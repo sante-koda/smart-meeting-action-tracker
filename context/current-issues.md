@@ -8,86 +8,70 @@ keep changes minimal and skip if an issue has already been resolved
 The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
 ## Issue description
-`frontend/postcss.config.mjs` enables the `autoprefixer` plugin, but the project does not declare `autoprefixer` in `package.json` / lockfile. That mismatch can break `next build` when PostCSS tries to load the plugin.
+`DATABASES` is hardcoded (including a plaintext password) and `DATABASE_URL` is no longer required. This is a security leak and breaks deploy-time configuration.
 
 ## Issue Context
-- `postcss.config.mjs` lists `autoprefixer: {}`.
-- `package.json` and the pnpm lockfile’s importer devDependencies do not include `autoprefixer`.
+The project previously used `env.db('DATABASE_URL')`. The change now forces a single local DB configuration and commits credentials.
 
 ## Fix Focus Areas
-- frontend/package.json[5-22]
-- frontend/postcss.config.mjs[1-8]
-- frontend/pnpm-lock.yaml[9-35]
+- backend/config/settings.py[16-32]
 
 ## Suggested fix
-- Add `autoprefixer` to `devDependencies` (and ensure the lockfile is regenerated).
-- Alternatively, if not needed, remove `autoprefixer` from `postcss.config.mjs`.
+- Revert to an environment-driven configuration (e.g., `DATABASES = {'default': env.db('DATABASE_URL')}`) and add `DATABASE_URL` back to the required env var list.
+- Remove the committed password from source control and rotate/replace any password that may have been used elsewhere.
+- If you want a local default, use an optional default only in local/dev (e.g., `DEBUG` gated) and keep production strictly env-driven.
 
 ## issue 2
 The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
 ## Issue description
-`package.json` includes `"lint": "next lint"`, but the dependency set in `package.json`/lockfile does not include ESLint tooling. This makes `pnpm lint` behavior unreliable across environments.
+The `/api/v1/system/db-status/` endpoint is publicly accessible and returns internal database metadata (table names, extension presence), which is sensitive reconnaissance information.
 
 ## Issue Context
-The pnpm lockfile importer devDependencies list only type packages, tailwindcss, and typescript.
+The view is explicitly marked `AllowAny` and is wired into the public URLConf.
 
 ## Fix Focus Areas
-- frontend/package.json[5-22]
-- frontend/pnpm-lock.yaml[9-35]
+- backend/apps/tasks/views.py[6-30]
+- backend/config/urls.py[15-19]
 
 ## Suggested fix
-- Add `eslint` and `eslint-config-next` to `devDependencies` and regenerate the lockfile.
-- If linting is intentionally deferred, remove the `lint` script until dependencies/config are added.
+- Require strong authorization (e.g., `IsAdminUser` or a custom permission checking `request.user.is_staff`) instead of `AllowAny`.
+- Consider removing the endpoint entirely from production (e.g., only register the URL when `DEBUG` is true).
+- If kept, return a minimal boolean health status (no table names) and wrap DB calls in try/except to return a controlled 5xx response without leaking details.
 
 ## issue 3
 The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
 ## Issue description
-A Windows ZoneTransfer metadata file (`*:Zone.Identifier`) was committed. This is not source content and should be removed.
+The tasks app has a migration that depends on `0001_initial`, but that migration file is not present in the branch, causing Django to error when building the migration graph.
 
 ## Issue Context
-The file contains `[ZoneTransfer]` and `ZoneId=3`.
+`0002_enable_pgvector` declares a dependency on a missing migration node.
 
 ## Fix Focus Areas
-- context/specs/00-build-plan.md:Zone.Identifier[1-2]
+- backend/apps/tasks/migrations/0002_enable_pgvector.py[4-7]
 
 ## Suggested fix
-- Delete `context/specs/00-build-plan.md:Zone.Identifier` from the repository.
-- Add a `.gitignore` rule to prevent committing `*:Zone.Identifier` artifacts again.
-
+- Create `backend/apps/tasks/migrations/0001_initial.py` containing the initial schema for the tasks app (and ensure it is committed).
+- Alternatively, if an initial migration exists under a different name, update the dependency in `0002_enable_pgvector` to point to the correct migration.
+- Ensure `0002_enable_pgvector` runs after the migration that creates any vector columns (if applicable), so the extension is available when needed.
 ## issue 4 
 The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
 ## Issue description
-`ALLOWED_HOSTS` is fixed to localhost/127.0.0.1, which rejects any non-local host header.
+The UI hardcodes a backend origin (`http://localhost:8000`), making the page non-portable and likely to fail due to browser CORS restrictions.
 
 ## Issue Context
-The settings module already uses `django-environ`, so `ALLOWED_HOSTS` can be driven by env vars with a safe local default.
+The backend settings do not include common CORS configuration (no `corsheaders` app/middleware), so cross-origin requests from the Next.js frontend will generally fail.
 
 ## Fix Focus Areas
-- backend/config/settings.py[6-34]
+- frontend/src/app/admin/database/page.tsx[19-33]
+- backend/config/settings.py[46-67]
 
 ## Suggested fix
-- Replace the hardcoded list with an environment-driven value, e.g.:
- - `ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])`
-- Optionally document the variable in the setup docs.
+- Replace the absolute URL with either:
+ - a relative path (preferred) and a Next.js rewrite/proxy to the backend, or
+ - an environment-driven base URL (e.g., `process.env.NEXT_PUBLIC_API_BASE_URL`).
+- If you must call the backend directly from the browser across origins, add and configure `django-cors-headers` (installed app + middleware + allowed origins) for the relevant environments.
 
 ## issue 5 
-The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
-
-## Issue description
-The settings module hard-fails on import if `REDIS_URL` (and `DATABASE_URL`) are missing. Because settings import happens for all Django management commands and runtime, this blocks workflows that don’t need Redis/Celery.
-
-## Issue Context
-- The required-var loop enforces `DATABASE_URL` and `REDIS_URL`.
-- Redis is only used for Celery broker/result backend in this file.
-
-## Fix Focus Areas
-- backend/config/settings.py[11-23]
-- backend/config/settings.py[82-83]
-
-## Suggested fix
-- Gate Redis requirements behind a feature flag (e.g., `CELERY_ENABLED`) or provide a safe default (or allow empty) when running without Celery.
-- Consider separating settings (e.g., `settings/base.py` + `settings/dev.py`) so local-only services don’t block all commands.
-- Keep `DATABASE_URL` required if the project truly depends on Postgres, but consider a test/dev fallback (e.g., sqlite) if needed.
