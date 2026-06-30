@@ -1,43 +1,60 @@
+import os
 import logging
 from typing import Optional, Tuple
+from django.conf import settings
 from django.db import transaction
 from pgvector.django import CosineDistance
-from sentence_transformers import SentenceTransformer
 from apps.authentication.models import ProjectTask, Meeting
 
 logger = logging.getLogger(__name__)
 
-try:
-    embedding_transformer_model = SentenceTransformer('all-MiniLM-L6-v2')
-except Exception as init_err:
-    logger.error(f"Failed to pre-cache transformer vector model architecture weights: {str(init_err)}")
-    embedding_transformer_model = None
+_MODEL = None
+
+DUPLICATE_COSINE_THRESHOLD = getattr(
+    settings,
+    'DUPLICATE_COSINE_THRESHOLD',
+    float(os.environ.get('DUPLICATE_COSINE_THRESHOLD', '0.15'))
+)
+
+
+def _get_embedding_model():
+    global _MODEL
+    if _MODEL is None:
+        try:
+            from sentence_transformers import SentenceTransformer
+            _MODEL = SentenceTransformer('all-MiniLM-L6-v2')
+        except Exception as exc:
+            logger.error(f"Failed to load sentence-transformers model: {str(exc)}")
+            raise
+    return _MODEL
+
 
 def generate_task_semantic_vector(text_payload: str) -> list:
-    if not text_payload or embedding_transformer_model is None:
-        raise ValueError("Vector embedding engine is offline or task description details are empty.")
-    
+    if not text_payload:
+        raise ValueError("Task description details are empty; cannot generate vector embedding.")
+    model = _get_embedding_model()
     normalized_text = text_payload.strip().replace("\n", " ")
-    vector_embeddings_array = embedding_transformer_model.encode(normalized_text, convert_to_numpy=True)
+    vector_embeddings_array = model.encode(normalized_text, convert_to_numpy=True)
     return vector_embeddings_array.tolist()
 
+
 def evaluate_and_persist_agile_task(
-    meeting_id_str: str, 
-    title: str, 
-    description: str, 
+    meeting_id_str: str,
+    title: str,
+    description: str,
     assignees: list
 ) -> Tuple[ProjectTask, bool]:
     logger.info(f"Analyzing incoming candidate agile entry: '{title}' within scope context.")
     compiled_task_context_string = f"Task Title: {title}. Task Scope Details: {description}"
-    
+
     computed_vector_coordinates = generate_task_semantic_vector(compiled_task_context_string)
-    
+
     is_duplicate_collision_detected = False
     assigned_operational_status = 'ACTIVE'
 
     try:
         meeting = Meeting.objects.get(id=meeting_id_str)
-        
+
         with transaction.atomic():
             closest_match_query = ProjectTask.objects.filter(
                 meeting__id=meeting_id_str,
@@ -50,8 +67,8 @@ def evaluate_and_persist_agile_task(
             if closest_match_query is not None:
                 distance_metric = closest_match_query.calculated_distance
                 logger.info(f"Closest match distance identified: {distance_metric} against ID: {closest_match_query.id}")
-                
-                if distance_metric < 0.15:
+
+                if distance_metric < DUPLICATE_COSINE_THRESHOLD:
                     logger.warning(f"Deduplication pipeline collision matched! Redirection hold triggered for item: {title}")
                     is_duplicate_collision_detected = True
                     assigned_operational_status = 'DUPLICATE_HOLD'
@@ -64,7 +81,7 @@ def evaluate_and_persist_agile_task(
                 status=assigned_operational_status,
                 embedding=computed_vector_coordinates
             )
-            
+
             return constructed_task_record, is_duplicate_collision_detected
 
     except Exception as pipeline_exception:

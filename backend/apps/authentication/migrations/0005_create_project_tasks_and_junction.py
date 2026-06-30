@@ -6,6 +6,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('authentication', '0004_create_transcript_segments'),
+        ('meetings', '0002_add_processing_states'),
     ]
 
     operations = [

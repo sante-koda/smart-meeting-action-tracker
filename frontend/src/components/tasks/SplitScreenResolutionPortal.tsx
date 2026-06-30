@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CopyX, CheckSquare, ShieldAlert, ArrowLeftRight, HelpCircle } from "lucide-react";
+import { CopyX, CheckSquare, ShieldAlert, HelpCircle } from "lucide-react";
 
 interface ConflictingMatchMetadata {
   id: string;
@@ -36,20 +36,20 @@ export default function SplitScreenResolutionPortal({
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/tasks/resolve-hold/${flaggedTaskId}/`, {
+      const response = await fetch(`/api/v1/tasks/resolve-hold/${flaggedTaskId}/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: actionType })
       });
-      
+
       if (response.ok) {
         onResolutionComplete();
       } else {
         const errorData = await response.json();
-        setErrorMessage(errorData.error || "Failed to submit resolution response choice metrics.");
+        setErrorMessage(errorData.error || errorData.detail || "Failed to submit resolution response.");
       }
     } catch (err: any) {
-      setErrorMessage(`Connection fault interface error output: ${err.message}`);
+      setErrorMessage(`Connection error: ${err.message}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -63,7 +63,7 @@ export default function SplitScreenResolutionPortal({
             <ShieldAlert className="w-4 h-4 mr-2 text-neutral-900" /> Vector Distance Deduplication Engine
           </h2>
           <p className="text-[11px] font-mono text-neutral-500 mt-1">
-            ALERT // COLLISION DETECTED // COSINE DISTANCE: {conflictingMatch.calculated_distance.toFixed(4)}
+            COLLISION DETECTED // COSINE DISTANCE: {conflictingMatch.calculated_distance.toFixed(4)}
           </p>
         </div>
         <div className="bg-amber-50 text-amber-900 border border-amber-200 font-mono text-[10px] uppercase px-2 py-1 rounded-sm tracking-tight font-bold">
@@ -78,7 +78,7 @@ export default function SplitScreenResolutionPortal({
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        
+
         <div className="bg-white border border-[#e3e2df] p-5 flex flex-col justify-between">
           <div>
             <div className="bg-neutral-100 text-neutral-800 text-[10px] font-mono uppercase px-2 py-0.5 border border-neutral-200 inline-block mb-3 tracking-wider font-bold">
@@ -88,21 +88,21 @@ export default function SplitScreenResolutionPortal({
             <p className="text-xs text-neutral-600 leading-relaxed font-sans">{incomingTaskDescription}</p>
           </div>
           <div className="mt-6 pt-3 border-t border-[#f5f4f0] text-[11px] font-mono text-neutral-500">
-            ASSIGNED WORKSPACE PARTNERS: {incomingTaskAssignees.join(", ") || "None"}
+            ASSIGNED PARTNERS: {incomingTaskAssignees.join(", ") || "None"}
           </div>
         </div>
 
         <div className="bg-white border border-[#e3e2df] p-5 flex flex-col justify-between">
           <div>
             <div className="bg-neutral-900 text-[#faf9f5] text-[10px] font-mono uppercase px-2 py-0.5 inline-block mb-3 tracking-wider font-bold">
-              EXISTING CONFLICT MATCH (DATABASE DATA)
+              EXISTING CONFLICT MATCH
             </div>
             <h3 className="text-sm font-bold tracking-tight mb-2 text-[#121414]">{conflictingMatch.title}</h3>
             <p className="text-xs text-neutral-600 leading-relaxed font-sans">{conflictingMatch.description}</p>
           </div>
           <div className="mt-6 pt-3 border-t border-[#f5f4f0] text-[11px] font-mono text-neutral-400 italic flex items-center justify-between">
-            <span>RECORD REFERENCE KEY: {conflictingMatch.id.slice(0, 8)}...</span>
-            <span className="font-bold text-neutral-800 not-italic">THRES: &lt; 0.15</span>
+            <span>REFERENCE: {conflictingMatch.id.slice(0, 8)}...</span>
+            <span className="font-bold text-neutral-800 not-italic">THRESHOLD: &lt; 0.15</span>
           </div>
         </div>
 
@@ -111,7 +111,7 @@ export default function SplitScreenResolutionPortal({
       <div className="border-t border-[#e3e2df] pt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="text-xs text-neutral-500 font-sans leading-tight max-w-md">
           <HelpCircle className="w-3.5 h-3.5 inline mr-1 text-neutral-400 align-text-bottom" />
-          The semantic analyzer detected overlapping context parameters. Please confirm if you wish to bypass validation constraints or drop the duplicate draft item.
+          The semantic analyzer detected overlapping context parameters. Confirm to bypass or discard.
         </div>
         <div className="flex items-center space-x-3 w-full sm:w-auto justify-end">
           <button

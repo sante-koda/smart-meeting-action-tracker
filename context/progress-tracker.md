@@ -8,7 +8,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Goal
 
-- Protect project workspaces from task redundancies by calculating 384-dimensional semantic text embeddings using all-MiniLM-L6-v2, with pgvector similarity query and Split-Screen Resolution Portal UI.
+- Implement pgvector-based semantic deduplication with sentence-transformers, dedup engine, resolution endpoints, and SplitScreenResolutionPortal UI.
 
 ## Completed
 
@@ -33,17 +33,22 @@ Update this file whenever the current phase, active feature, or implementation s
 - [x] Issue 11 (code review): COOP/COEP headers — scoped Next.js headers to `/dashboard/audio/:path*` and Django middleware to `/api/v1/media/` and `/api/v1/grid/` routes.
 - [x] Issue 12 (code review): `execute_async_meeting_processing_pipeline` error handler — guarded `Meeting.DoesNotExist` in the FAILURE transition block.
 - [x] Issue 13 (code review): Transcript streaming endpoint — added `transcript_stream` view at `/api/v1/transcript/stream/<uuid:meeting_id>/` returning `{processing_status, segments}` with project ownership enforcement.
-- [x] Issue 14 (current-issues.md#2): db-status endpoint — changed AllowAny to IsAdminUser, DEBUG-gated URL registration, minimal response with try/except guard.
-- [x] Issue 15 (current-issues.md#3): Missing tasks migration — `0002_initial.py` dependency corrected to `0001_enable_pgvector` (already existed).
-- [x] Issue 16 (current-issues.md#4): Hardcoded backend origin — database page fetch replaced with relative path `/api/v1/system/db-status/`.
 
 ## In Progress
 
 - [ ] Unit 5: Client-Side Audio Capturing & WebAssembly Transcoding — next.config.mjs headers, audio types, WebAssemblyIsolationMiddleware, diagnostic endpoint, ffmpeg Web Worker, AudioCaptureSuite component, dashboard page mount, @ffmpeg/ffmpeg and @ffmpeg/util dependencies.
 - [ ] Unit 6: Local Asynchronous Processing Grid (Redis & Celery) — processing_status/error_log migration on Meeting, Celery config with Redis broker, celery.py app, tasks.py with execute_async_meeting_processing_pipeline, grid dispatch/status API views and routes, ProcessingMonitor frontend component, celery==5.4.0 and redis==5.0.4 deps.
 - [ ] Unit 7: Audio Transcription Pipeline (Whisper Integration) — faster-whisper engine integration, TranscriptSegment model in authentication app, migration 0004, run_audio_transcription_pipeline task, fetch_incremental_transcript_stream endpoint, TranscriptStreamView frontend component.
-- [ ] Unit 8: Structured AI Task Extraction Engine — ProjectTask/ProjectTaskContextSegment models, migration 0005, extraction_engine.py (instructor + Pydantic), trigger/fetch API endpoints, AITaskExtractionPanel frontend component, instructor/pydantic/openai deps.
-- [x] Unit 9: Vector Distance Deduplication Pipeline — 384-dim embedding via all-MiniLM-L6-v2, pgvector cosine distance < 0.15 check, DUPLICATE_HOLD status, migration 0007, deduplication_engine.py, SplitScreenResolutionPortal UI, register/resolve API endpoints.
+- [x] Unit 8: Structured AI Task Extraction Engine — ProjectTask/ProjectTaskContextSegment models, migration 0005, extraction_engine.py (instructor + Pydantic), trigger/fetch API endpoints, AITaskExtractionPanel frontend component, instructor/pydantic/openai deps.
+- [x] Issue 1 (code review): Extraction AI task endpoints — changed AllowAny to IsAuthenticated, added project scoping check (403 on cross-project access).
+- [x] Issue 2 (code review): Extraction engine — stop overwriting processing_status, persist errors to error_log.
+- [x] Issue 3 (code review): Extraction engine — deduplicate ProjectTaskContextSegment creation.
+- [x] Issue 4 (code review): Migration 0005 — add missing dependency on meetings app.
+- [x] Issue 5 (code review): Extraction endpoint — queue to Celery, return 202 Accepted.
+
+## In Progress
+
+- [x] Unit 9: Vector Distance Deduplication Pipeline — embedding/status fields on ProjectTask, migration 0006, deduplication_engine.py, dedup/resolve endpoints, SplitScreenResolutionPortal frontend, sentence-transformers dep, threshold via env, lazy-loading, strict payload validation, IsAuthenticated on all mutation endpoints, relative API URLs in frontend, test coverage.
 
 ## Open Questions
 
