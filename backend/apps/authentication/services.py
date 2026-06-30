@@ -1,6 +1,9 @@
+import logging
 from django.db import transaction
 from django.core.exceptions import PermissionDenied
-from apps.authentication.models import TaskDuplicateConflict, ProjectTask, ProjectMembership
+from apps.authentication.models import TaskDuplicateConflict, ProjectTask, ProjectMembership, TranscriptSegment, ProjectWorkspace, ProjectTaskContextSegment
+
+logger = logging.getLogger(__name__)
 
 
 def verify_user_is_project_leader(user, project_id):
@@ -70,3 +73,51 @@ def execute_override_commit_resolution(conflict_id, user):
     conflict.save()
 
     return new_task
+
+
+@transaction.atomic
+def execute_deterministic_lineage_task_creation(meeting, title, description, assignees, embedding, context_segment_ids):
+    """
+    Deterministic Lineage Transaction Gatekeeper.
+    Ensures that task creation, high-dimensional vector coordinate generation,
+    and structural context segment linking either all succeed or completely roll back.
+    """
+    task = ProjectTask.objects.create(
+        meeting=meeting,
+        title=title,
+        description=description,
+        assignees=assignees,
+        embedding=embedding,
+    )
+
+    if context_segment_ids:
+        segments = TranscriptSegment.objects.filter(id__in=context_segment_ids)
+        if not segments:
+            raise ValueError("No valid transcript segments found for context mapping.")
+        for seg in segments:
+            ProjectTaskContextSegment.objects.create(
+                project_task=task,
+                transcript_segment=seg
+            )
+
+    return task
+
+
+def validate_project_tenancy(project_id, user):
+    """
+    Validates that the user has an active membership in the given project workspace.
+    Returns the ProjectWorkspace instance if valid, raises PermissionDenied otherwise.
+    """
+    try:
+        project = ProjectWorkspace.objects.get(id=project_id)
+    except ProjectWorkspace.DoesNotExist:
+        raise PermissionDenied("Project workspace not found.")
+
+    has_access = ProjectMembership.objects.filter(
+        project=project,
+        user=user
+    ).exists()
+    if not has_access:
+        raise PermissionDenied("Access denied: You are not a member of this project workspace.")
+
+    return project

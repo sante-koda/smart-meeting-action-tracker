@@ -7,11 +7,12 @@ Update this file whenever the current phase, active feature, or implementation s
 - Unit 9: Vector Distance Deduplication Pipeline (Complete)
 - Unit 10: Multi-Tenant Role-Aware Kanban Interface (Complete)
 - Unit 12: Version-Safe Evidence Submission Tracker (Complete)
+- Unit 13: Full System Integration & End-to-End Workflow Wiring (In Progress)
 - Rec 4: Evidence submission review fixes (In Progress)
 
 ## Current Goal
 
-- Fix boto3 Config, refactor upload outside DB lock, enforce 25MB limit, fix exception handling, add download endpoint, fix frontend URL/auth/download, add tests.
+- Implement Unit 13: Full System Integration — root route refactoring, edge middleware, WebSocket transcript streaming, RBAC enhancements, multi-tenant dashboard endpoint, deterministic lineage gatekeeper, non-destructive file versioning, error handling (WebSocket reconnection, RBAC 403 interceptor, middleware loop prevention).
 
 ## Completed
 
@@ -42,15 +43,26 @@ Update this file whenever the current phase, active feature, or implementation s
 - [ ] Unit 5: Client-Side Audio Capturing & WebAssembly Transcoding — next.config.mjs headers, audio types, WebAssemblyIsolationMiddleware, diagnostic endpoint, ffmpeg Web Worker, AudioCaptureSuite component, dashboard page mount, @ffmpeg/ffmpeg and @ffmpeg/util dependencies.
 - [ ] Unit 6: Local Asynchronous Processing Grid (Redis & Celery) — processing_status/error_log migration on Meeting, Celery config with Redis broker, celery.py app, tasks.py with execute_async_meeting_processing_pipeline, grid dispatch/status API views and routes, ProcessingMonitor frontend component, celery==5.4.0 and redis==5.0.4 deps.
 - [ ] Unit 7: Audio Transcription Pipeline (Whisper Integration) — faster-whisper engine integration, TranscriptSegment model in authentication app, migration 0004, run_audio_transcription_pipeline task, fetch_incremental_transcript_stream endpoint, TranscriptStreamView frontend component.
+- [x] Unit 13: Schema Adjustment — verified FK constraints on core tables, confirmed submission_attempt tracking integer (latest_submission_attempt default 0, first upload at v1), confirmed pgvector HNSW index configuration.
+- [x] Unit 13: JWT Cookie Extractor Middleware — JWTTokenCookieMiddleware in config/middleware.py extracts smat_refresh/smat_access cookies and validates them against DRF simplejwt, registered in settings MIDDLEWARE.
+- [x] Unit 13: RBAC Intercepted Fields — added due_date and story_points to intercepted_mutations list in IsProjectLeaderOrReadOnly permission.
+- [x] Unit 13: Non-Destructive File Versioning — storage_services.py already uses projects/{project_id}/tasks/{task_id}/sub_v{submission_attempt}_{filename} pattern with auto-incrementing latest_submission_attempt.
+- [x] Unit 13: Deterministic Lineage Transaction Gatekeeper — execute_deterministic_lineage_task_creation in services.py wraps task+vector+context segment creation in atomic transaction with full rollback on failure.
+- [x] Unit 13: Live Transcript Streaming WebSocket — LiveTranscriptStreamConsumer in meetings/consumers.py at ws://localhost:8000/ws/meetings/<meeting_id>/stream/ with structured JSON payload, AuthMiddlewareStack, registered in ASGI with ProtocolTypeRouter.
+- [x] Unit 13: Multi-Tenant Dashboard Endpoint — ProjectDashboardAPIView at /api/v1/projects/<project_id>/dashboard/ validates tenancy, returns Kanban tasks and recent meetings.
+- [x] Unit 13: Root Route Refactoring — page.tsx converted to server component, checks smat_refresh cookie, redirects to /dashboard or /login.
+- [x] Unit 13: Edge Middleware — middleware.ts created at root source layer, intercepts /dashboard/*, /projects/*, /admin/*, checks smat_refresh cookie, redirects unauthenticated to /login, loop prevention via exact path matching.
+- [x] Unit 13: Dashboard Component Wiring — AudioCaptureSuite, TranscriptStreamView, Kanban board, and TaskEvidenceTracker integrated into single unified workspace layout.
+- [x] Unit 13: WebSocket Reconnection — useWebSocketReconnection hook with exponential backoff (2s, 4s, 8s, 16s, max 30s), network warning indicator.
+- [x] Unit 13: RBAC 403 Forbidden Interceptor — frontend catches 403 responses, cancels state drift, displays high-contrast warning banner.
+- [x] Unit 13: Graceful Extraction Rollbacks — error payloads bubble up without breaking dashboard layout.
+- [x] Unit 13: Dependencies — installed js-cookie 3.0.5, @types/js-cookie 3.0.6, channels 4.0.0, channels-redis 4.1.0.
 - [x] Unit 8: Structured AI Task Extraction Engine — ProjectTask/ProjectTaskContextSegment models, migration 0005, extraction_engine.py (instructor + Pydantic), trigger/fetch API endpoints, AITaskExtractionPanel frontend component, instructor/pydantic/openai deps.
 - [x] Issue 1 (code review): Extraction AI task endpoints — changed AllowAny to IsAuthenticated, added project scoping check (403 on cross-project access).
 - [x] Issue 2 (code review): Extraction engine — stop overwriting processing_status, persist errors to error_log.
 - [x] Issue 3 (code review): Extraction engine — deduplicate ProjectTaskContextSegment creation.
 - [x] Issue 4 (code review): Migration 0005 — add missing dependency on meetings app.
 - [x] Issue 5 (code review): Extraction endpoint — queue to Celery, return 202 Accepted.
-
-## In Progress
-
 - [x] Unit 10: Multi-Tenant Role-Aware Kanban Interface — migration 0008, ProjectWorkspace/ProjectMembership models, IsProjectLeaderOrReadOnly permission, KanbanBoardWorkspaceViewSet, kanban routes, KanbanDashboardPage frontend with role-based locked/unlocked states.
 - [x] Rec 2: Fix kanban RBAC enforcement — NameError fix (ProjectWorkspace before ProjectTask), cross-project create bypass fix (URL-only project_id), read-scope enforcement (membership required for reads), kanban create meeting_id requirement, PATCH payload key alignment (column→kanban_column), relative API URL.
 - [x] Unit 11: Split-Screen Conflict Resolution Portal — TaskDuplicateConflict model, migration 0009, historical_lineage_tags field, services.py conflict resolution logic, ConflictMergeContextAPIView/ConflictOverrideCommitAPIView, endpoint routes, SplitScreenConflictPortal component, dashboard integration, RBAC leader enforcement, transactional double-resolution prevention.

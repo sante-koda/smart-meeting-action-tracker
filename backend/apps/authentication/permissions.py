@@ -40,7 +40,7 @@ class IsProjectLeaderOrReadOnly(permissions.BasePermission):
             return False
 
         if membership_lookup.role == 'MEMBER':
-            intercepted_mutations = ['title', 'description', 'kanban_column', 'assignees']
+            intercepted_mutations = ['title', 'description', 'due_date', 'story_points', 'kanban_column', 'assignees']
             if any(attribute in request.data for attribute in intercepted_mutations):
                 return False
 
