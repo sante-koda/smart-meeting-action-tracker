@@ -462,8 +462,13 @@ class ProjectDashboardAPIView(APIView):
             status='ACTIVE'
         ).order_by('created_at')
 
+        member_project_ids = list(
+            User.objects.filter(
+                project_roles__project=project
+            ).values_list('project_id', flat=True).distinct()
+        )
         meetings = Meeting.objects.filter(
-            project=request.user.project
+            project_id__in=member_project_ids
         ).order_by('-created_at')[:20]
 
         task_serializer = ProjectTaskKanbanSerializer(tasks, many=True)

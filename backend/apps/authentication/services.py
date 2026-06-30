@@ -81,6 +81,7 @@ def execute_deterministic_lineage_task_creation(meeting, title, description, ass
     Deterministic Lineage Transaction Gatekeeper.
     Ensures that task creation, high-dimensional vector coordinate generation,
     and structural context segment linking either all succeed or completely roll back.
+    Transcript segment IDs are validated to belong to the same meeting.
     """
     task = ProjectTask.objects.create(
         meeting=meeting,
@@ -91,9 +92,14 @@ def execute_deterministic_lineage_task_creation(meeting, title, description, ass
     )
 
     if context_segment_ids:
-        segments = TranscriptSegment.objects.filter(id__in=context_segment_ids)
+        segments = TranscriptSegment.objects.filter(
+            id__in=context_segment_ids,
+            meeting=meeting
+        )
         if not segments:
             raise ValueError("No valid transcript segments found for context mapping.")
+        if len(segments) != len(context_segment_ids):
+            raise ValueError("Some transcript segment IDs do not belong to this meeting.")
         for seg in segments:
             ProjectTaskContextSegment.objects.create(
                 project_task=task,

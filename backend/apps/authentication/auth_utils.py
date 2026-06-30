@@ -8,6 +8,6 @@ def set_refresh_cookie(response, refresh_token: str):
         secure=not settings.DEBUG,
         samesite='Lax',
         max_age=60 * 60 * 24 * 7,
-        path='/api/'
+        path='/'
     )
     return response

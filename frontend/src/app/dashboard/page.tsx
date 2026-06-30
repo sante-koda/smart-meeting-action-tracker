@@ -313,9 +313,11 @@ export default function UnifiedWorkspaceDashboard() {
     setSelectedTaskForEvidence(null);
   };
 
-  if (forbiddenWarning) {
-    setTimeout(() => setForbiddenWarning(null), 5000);
-  }
+  useEffect(() => {
+    if (!forbiddenWarning) return;
+    const timer = setTimeout(() => setForbiddenWarning(null), 5000);
+    return () => clearTimeout(timer);
+  }, [forbiddenWarning]);
 
   return (
     <div className="min-h-screen bg-[#faf9f5] text-[#121414] font-sans p-8">

@@ -7,12 +7,13 @@ Update this file whenever the current phase, active feature, or implementation s
 - Unit 9: Vector Distance Deduplication Pipeline (Complete)
 - Unit 10: Multi-Tenant Role-Aware Kanban Interface (Complete)
 - Unit 12: Version-Safe Evidence Submission Tracker (Complete)
-- Unit 13: Full System Integration & End-to-End Workflow Wiring (In Progress)
+- Unit 13: Full System Integration & End-to-End Workflow Wiring (Complete)
 - Rec 4: Evidence submission review fixes (In Progress)
+- Rec 5: Post-integration review fixes (In Progress)
 
 ## Current Goal
 
-- Implement Unit 13: Full System Integration — root route refactoring, edge middleware, WebSocket transcript streaming, RBAC enhancements, multi-tenant dashboard endpoint, deterministic lineage gatekeeper, non-destructive file versioning, error handling (WebSocket reconnection, RBAC 403 interceptor, middleware loop prevention).
+- Implement Rec 5: Fix WebSocket auth always anonymous, JWT middleware override, wrong meetings tenancy filter, refresh cookie path mismatch, unscoped transcript segment linking, render-time timeout side effect.
 
 ## Completed
 
@@ -57,6 +58,12 @@ Update this file whenever the current phase, active feature, or implementation s
 - [x] Unit 13: RBAC 403 Forbidden Interceptor — frontend catches 403 responses, cancels state drift, displays high-contrast warning banner.
 - [x] Unit 13: Graceful Extraction Rollbacks — error payloads bubble up without breaking dashboard layout.
 - [x] Unit 13: Dependencies — installed js-cookie 3.0.5, @types/js-cookie 3.0.6, channels 4.0.0, channels-redis 4.1.0.
+- [x] Rec 5: Fix WebSocket auth — replaced AuthMiddlewareStack with custom JWTWebSocketAuthMiddleware that extracts smat_access from cookies/query params; sets scope['user'] for authenticated users; consumer tenant checks preserved.
+- [x] Rec 5: Fix middleware ordering — moved JWTTokenCookieMiddleware after AuthenticationMiddleware in the MIDDLEWARE list so it is not overridden.
+- [x] Rec 5: Fix meetings tenancy — ProjectDashboardAPIView now scopes meetings via workspace member project IDs instead of request.user.project.
+- [x] Rec 5: Fix cookie path — changed set_refresh_cookie path from '/api/' to '/' so the cookie is visible to Next.js middleware on all routes.
+- [x] Rec 5: Fix segment linking scope — execute_deterministic_lineage_task_creation now validates transcript segments belong to the same meeting; raises ValueError on mismatch.
+- [x] Rec 5: Fix render-time timeout — moved setTimeout from render body into useEffect with proper cleanup in dashboard/page.tsx.
 - [x] Unit 8: Structured AI Task Extraction Engine — ProjectTask/ProjectTaskContextSegment models, migration 0005, extraction_engine.py (instructor + Pydantic), trigger/fetch API endpoints, AITaskExtractionPanel frontend component, instructor/pydantic/openai deps.
 - [x] Issue 1 (code review): Extraction AI task endpoints — changed AllowAny to IsAuthenticated, added project scoping check (403 on cross-project access).
 - [x] Issue 2 (code review): Extraction engine — stop overwriting processing_status, persist errors to error_log.
