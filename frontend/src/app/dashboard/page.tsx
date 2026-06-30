@@ -1,7 +1,157 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Layers, Lock, Unlock, UserCheck, AlertOctagon, HelpCircle, FileText } from "lucide-react";
+import { Layers, Lock, Unlock, UserCheck, AlertOctagon, HelpCircle, FileText, AlertTriangle, GitMerge, FilePlus, ShieldAlert, CheckCircle } from "lucide-react";
+
+interface ConflictConflictOverlayProps {
+  conflictId: string;
+  existingTask: { id: string; title: string; description: string; currentColumn: string };
+  proposedTask: { title: string; description: string; distanceScore: number };
+  onResolutionComplete: () => void;
+  activeSimulatedRole: "LEADER" | "MEMBER";
+}
+
+function SplitScreenConflictPortal({
+  conflictId,
+  existingTask,
+  proposedTask,
+  onResolutionComplete,
+  activeSimulatedRole
+}: ConflictConflictOverlayProps) {
+  const [networkProcessing, setNetworkProcessing] = useState(false);
+  const [internalError, setInternalError] = useState<string | null>(null);
+  const [successStatus, setSuccessStatus] = useState<string | null>(null);
+
+  const issueResolutionRequest = async (routeType: "merge-context" | "override-commit") => {
+    if (activeSimulatedRole === "MEMBER") {
+      setInternalError("RBAC Violation Enforced: Standard project members are blocked from managing pipeline conflict items.");
+      return;
+    }
+
+    setNetworkProcessing(true);
+    setInternalError(null);
+
+    try {
+      const endpointTarget = `/api/v1/tasks/conflict/${conflictId}/${routeType}/`;
+      const response = await fetch(endpointTarget, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" }
+      });
+
+      if (!response.ok) {
+        if (response.status === 403) {
+          throw new Error("403 Forbidden: Identity execution matrix context lacks LEADER clearance elevation levels.");
+        }
+        throw new Error("Fulfillment engine dropped response metrics during database resolution execution.");
+      }
+
+      setSuccessStatus(`Action processed via ${routeType} successfully.`);
+      setTimeout(() => {
+        onResolutionComplete();
+      }, 1200);
+
+    } catch (error: any) {
+      setInternalError(error.message);
+    } finally {
+      setNetworkProcessing(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#121414]/45 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+      <div className="bg-white border border-[#e3e2df] w-full max-w-5xl shadow-xl flex flex-col max-h-[90vh]">
+
+        {/* Portal Header Indicator Canvas */}
+        <div className="bg-neutral-900 text-white p-4 flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <AlertTriangle className="w-4 h-4 text-neutral-300 animate-pulse" />
+            <span className="text-xs font-mono font-bold tracking-widest uppercase">
+              Pipeline Collision Detection Framework // Unit 11
+            </span>
+          </div>
+          <div className="bg-white/10 px-2 py-0.5 border border-white/20 text-[10px] font-mono text-neutral-300">
+            COSINE DISTANCE BOUNDARY ALERT: {proposedTask.distanceScore.toFixed(4)}
+          </div>
+        </div>
+
+        {/* Dynamic Warning Notification Container */}
+        {internalError && (
+          <div className="bg-neutral-50 border-b border-neutral-900 px-6 py-3 flex items-center gap-2 text-xs font-mono text-neutral-900 uppercase">
+            <ShieldAlert className="w-4 h-4 flex-shrink-0 text-neutral-900" />
+            <span>{internalError}</span>
+          </div>
+        )}
+
+        {successStatus && (
+          <div className="bg-[#faf9f5] border-b border-neutral-900 px-6 py-3 flex items-center gap-2 text-xs font-mono text-neutral-900 uppercase">
+            <CheckCircle className="w-4 h-4 flex-shrink-0 text-neutral-900" />
+            <span>{successStatus}</span>
+          </div>
+        )}
+
+        {/* Main Balanced 50/50 Split Grid System */}
+        <div className="grid grid-cols-1 md:grid-cols-2 flex-1 overflow-y-auto">
+
+          {/* Left Panel Context Viewport */}
+          <div className="p-6 border-b md:border-b-0 md:border-r border-[#e3e2df] bg-[#faf9f5]">
+            <div className="border-b border-neutral-200 pb-2 mb-4 flex items-center justify-between">
+              <span className="text-[11px] font-mono font-bold text-neutral-500 uppercase">01 // Historical Committed Task</span>
+              <span className="bg-neutral-200 px-1.5 py-0.5 text-[9px] font-mono text-neutral-700 uppercase">LANE: {existingTask.currentColumn}</span>
+            </div>
+            <h2 className="text-sm font-bold text-[#121414] tracking-tight uppercase mb-2">{existingTask.title}</h2>
+            <p className="text-xs text-neutral-600 font-sans leading-relaxed bg-white border border-neutral-200 p-3">
+              {existingTask.description}
+            </p>
+            <div className="mt-4 text-[10px] font-mono text-neutral-400">
+              PERSISTENCE IDENTIFIER KEY: UUID::{existingTask.id}
+            </div>
+          </div>
+
+          {/* Right Panel Context Viewport */}
+          <div className="p-6 bg-white">
+            <div className="border-b border-neutral-200 pb-2 mb-4 flex items-center justify-between">
+              <span className="text-[11px] font-mono font-bold text-neutral-500 uppercase">02 // Pipeline Extraction Proposal</span>
+              <span className="bg-neutral-900 text-[#faf9f5] px-1.5 py-0.5 text-[9px] font-mono uppercase">Status: PENDING REVIEW</span>
+            </div>
+            <h2 className="text-sm font-bold text-neutral-900 tracking-tight uppercase mb-2">{proposedTask.title}</h2>
+            <p className="text-xs text-neutral-600 font-sans leading-relaxed bg-[#faf9f5] border border-neutral-200 p-3">
+              {proposedTask.description}
+            </p>
+            <div className="mt-4 p-2 bg-neutral-50 border border-neutral-200 text-[10px] font-mono text-neutral-500 italic">
+              Notice: Pipeline matches database row records above the 0.15 semantic cosine threshold parameters. Review actions are required below.
+            </div>
+          </div>
+
+        </div>
+
+        {/* Action Action Base Control Panel Bar */}
+        <div className="border-t border-[#e3e2df] p-4 bg-[#faf9f5] flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-[10px] font-mono text-neutral-500 uppercase tracking-tight">
+            ACTIVE SIMULATION ROLE MATRIX LEVEL: <span className="font-bold text-neutral-900">{activeSimulatedRole}</span>
+          </div>
+
+          <div className="flex items-center space-x-3 w-full sm:w-auto justify-end">
+            <button
+              disabled={networkProcessing}
+              onClick={() => issueResolutionRequest("override-commit")}
+              className="text-xs font-mono uppercase px-4 py-2 border border-neutral-900 text-neutral-900 bg-white transition-all hover:bg-neutral-50 disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <FilePlus className="w-3.5 h-3.5" /> Override & Commit New Row
+            </button>
+            <button
+              disabled={networkProcessing}
+              onClick={() => issueResolutionRequest("merge-context")}
+              className="text-xs font-mono uppercase px-4 py-2 bg-[#121414] text-[#faf9f5] font-bold transition-all hover:bg-neutral-800 disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <GitMerge className="w-3.5 h-3.5" /> Deduplicate & Merge Context
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
 
 interface KanbanTaskItem {
   id: string;
@@ -22,6 +172,12 @@ export default function KanbanDashboardPage() {
 
   const [isMutating, setIsMutating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [activeConflict, setActiveConflict] = useState<{
+    id: string;
+    existingTask: { id: string; title: string; description: string; currentColumn: string };
+    proposedTask: { title: string; description: string; distanceScore: number };
+  } | null>(null);
 
   const triggerColumnTransition = async (taskId: string, targetColumn: "TODO" | "IN_PROGRESS" | "DONE") => {
     if (currentRole === "MEMBER") {
@@ -158,6 +314,16 @@ export default function KanbanDashboardPage() {
         <HelpCircle className="w-3.5 h-3.5" />
         <span>RBAC validation constraints are actively evaluated on both client execution engines and PostgreSQL persistence scopes.</span>
       </div>
+
+      {activeConflict && (
+        <SplitScreenConflictPortal
+          conflictId={activeConflict.id}
+          existingTask={activeConflict.existingTask}
+          proposedTask={activeConflict.proposedTask}
+          activeSimulatedRole={currentRole}
+          onResolutionComplete={() => setActiveConflict(null)}
+        />
+      )}
     </div>
   );
 }

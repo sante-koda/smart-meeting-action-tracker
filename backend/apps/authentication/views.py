@@ -206,8 +206,47 @@ def fetch_extracted_tasks_by_meeting(request, meeting_id):
     return Response({"meeting_id": str(meeting.id), "tasks": serialized_data}, status=200)
 
 
+from rest_framework.views import APIView
+from apps.authentication.services import execute_merge_context_resolution, execute_override_commit_resolution
+
+from django.core.exceptions import PermissionDenied
+
 from apps.authentication.deduplication_engine import evaluate_and_persist_agile_task
 from pgvector.django import CosineDistance
+
+
+class ConflictMergeContextAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conflict_id):
+        try:
+            task = execute_merge_context_resolution(conflict_id, request.user)
+            return Response({
+                "status": "SUCCESS",
+                "message": "Lineage metadata appended successfully.",
+                "target_task_id": str(task.id)
+            }, status=status.HTTP_200_OK)
+        except PermissionDenied as pe:
+            return Response({"error": str(pe)}, status=status.HTTP_403_FORBIDDEN)
+        except ValueError as ve:
+            return Response({"error": str(ve)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ConflictOverrideCommitAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conflict_id):
+        try:
+            new_task = execute_override_commit_resolution(conflict_id, request.user)
+            return Response({
+                "status": "SUCCESS",
+                "message": "New row bypassed and inserted into active space grid layouts.",
+                "inserted_task_id": str(new_task.id)
+            }, status=status.HTTP_201_CREATED)
+        except PermissionDenied as pe:
+            return Response({"error": str(pe)}, status=status.HTTP_403_FORBIDDEN)
+        except ValueError as ve:
+            return Response({"error": str(ve)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class ProductionTaskVerificationPayloadSerializer(serializers.ModelSerializer):

@@ -73,6 +73,7 @@ class ProjectTask(models.Model):
     status = models.CharField(max_length=32, choices=STATUS_CHOICES, default='ACTIVE')
     kanban_column = models.CharField(max_length=16, choices=KANBAN_COLUMN_CHOICES, default='TODO')
     embedding = VectorField(dimensions=384, null=True, blank=True)
+    historical_lineage_tags = models.JSONField(default=list, help_text="Stores historical transcript line hashes and origin parameters linked to this task item.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -86,3 +87,22 @@ class ProjectTaskContextSegment(models.Model):
     class Meta:
         db_table = 'tasks_projecttask_context_segments'
         unique_together = ('project_task', 'transcript_segment')
+
+
+class TaskDuplicateConflict(models.Model):
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending Resolution'),
+        ('MERGED', 'Merged Context'),
+        ('OVERRIDDEN', 'Overridden Custom'),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey('ProjectWorkspace', on_delete=models.CASCADE, related_name='workspace_conflicts')
+    existing_task = models.ForeignKey('ProjectTask', on_delete=models.CASCADE, related_name='conflicts')
+    proposed_title = models.CharField(max_length=255)
+    proposed_description = models.TextField()
+    calculated_cosine_distance = models.FloatField()
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='PENDING')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'tasks_duplicate_conflict'
