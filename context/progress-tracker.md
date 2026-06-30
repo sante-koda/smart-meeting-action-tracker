@@ -7,10 +7,11 @@ Update this file whenever the current phase, active feature, or implementation s
 - Unit 9: Vector Distance Deduplication Pipeline (Complete)
 - Unit 10: Multi-Tenant Role-Aware Kanban Interface (Complete)
 - Unit 12: Version-Safe Evidence Submission Tracker (Complete)
+- Rec 4: Evidence submission review fixes (In Progress)
 
 ## Current Goal
 
-- (None — all units complete)
+- Fix boto3 Config, refactor upload outside DB lock, enforce 25MB limit, fix exception handling, add download endpoint, fix frontend URL/auth/download, add tests.
 
 ## Completed
 

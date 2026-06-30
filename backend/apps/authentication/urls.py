@@ -1,6 +1,6 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream, trigger_ai_task_extraction_endpoint, fetch_extracted_tasks_by_meeting, register_and_deduplicate_task_endpoint, manually_resolve_duplicate_hold_state, KanbanBoardWorkspaceViewSet, ConflictMergeContextAPIView, ConflictOverrideCommitAPIView, TaskEvidenceSubmissionAPIView
+from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream, trigger_ai_task_extraction_endpoint, fetch_extracted_tasks_by_meeting, register_and_deduplicate_task_endpoint, manually_resolve_duplicate_hold_state, KanbanBoardWorkspaceViewSet, ConflictMergeContextAPIView, ConflictOverrideCommitAPIView, TaskEvidenceSubmissionAPIView, EvidenceDownloadAPIView
 
 urlpatterns = [
     path('api/v1/auth/google/', google_oauth_authenticate, name='auth_google_callback'),
@@ -20,4 +20,5 @@ urlpatterns = [
     path('api/v1/tasks/conflict/<uuid:conflict_id>/merge-context/', ConflictMergeContextAPIView.as_view(), name='conflict_merge_context'),
     path('api/v1/tasks/conflict/<uuid:conflict_id>/override-commit/', ConflictOverrideCommitAPIView.as_view(), name='conflict_override_commit'),
     path('api/v1/tasks/<uuid:task_id>/submit-evidence/', TaskEvidenceSubmissionAPIView.as_view(), name='task_evidence_submission'),
+    path('api/v1/evidence/<uuid:attachment_id>/download/', EvidenceDownloadAPIView.as_view(), name='evidence_download'),
 ]

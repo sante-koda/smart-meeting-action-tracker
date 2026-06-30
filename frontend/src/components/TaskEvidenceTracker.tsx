@@ -2,6 +2,9 @@
 
 import React, { useState, useRef } from "react";
 import { UploadCloud, FileText, CheckCircle2, AlertOctagon, RefreshCw, HardDriveDownload } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+
+const MAX_UPLOAD_SIZE = 25 * 1024 * 1024;
 
 interface EvidenceAttachmentRecord {
   id: string;
@@ -19,18 +22,38 @@ interface TaskEvidenceTrackerProps {
 }
 
 export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuccess }: TaskEvidenceTrackerProps) {
+  const { session } = useAuth();
   const [activeFile, setActiveFile] = useState<File | null>(null);
   const [networkSyncing, setNetworkSyncing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [sizeError, setSizeError] = useState<string | null>(null);
   const fileInputSelectorRef = useRef<HTMLInputElement>(null);
 
   const processDragOverEvent = (e: React.DragEvent) => { e.preventDefault(); };
 
   const handleDroppedFilePayload = (e: React.DragEvent) => {
     e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setActiveFile(e.dataTransfer.files[0]);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      validateAndSetFile(file);
     }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      validateAndSetFile(file);
+    }
+  };
+
+  const validateAndSetFile = (file: File) => {
+    setSizeError(null);
+    if (file.size > MAX_UPLOAD_SIZE) {
+      setSizeError(`File exceeds the 25 MB limit (${(file.size / 1024 / 1024).toFixed(2)} MB).`);
+      setActiveFile(null);
+      return;
+    }
+    setActiveFile(file);
   };
 
   const dispatchFormMultipartData = async () => {
@@ -43,9 +66,16 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
     packedFormCollection.append("evidence_file", activeFile);
 
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/tasks/${taskId}/submit-evidence/`, {
+      const headers: Record<string, string> = {};
+      if (session) {
+        headers["Authorization"] = `Bearer ${session}`;
+      }
+
+      const response = await fetch(`/api/v1/tasks/${taskId}/submit-evidence/`, {
         method: "POST",
         body: packedFormCollection,
+        headers,
+        credentials: "include",
       });
 
       const resultData = await response.json();
@@ -71,7 +101,6 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
         <FileText className="w-3.5 h-3.5" /> Unit 12 // Immutable Evidence Submission Pipeline
       </h3>
 
-      {/* Interactive Dropzone Element Canvas */}
       <div
         onDragOver={processDragOverEvent}
         onDrop={handleDroppedFilePayload}
@@ -81,7 +110,7 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
         <input
           type="file"
           ref={fileInputSelectorRef}
-          onChange={(e) => e.target.files?.[0] && setActiveFile(e.target.files[0])}
+          onChange={handleFileChange}
           className="hidden"
         />
         <UploadCloud className="w-8 h-8 text-neutral-400 mx-auto mb-2" />
@@ -91,7 +120,13 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
         <p className="text-[10px] font-mono text-neutral-400 mt-1 uppercase">MAXIMUM FILE SIZE ALLOCATION LIMIT: 25MB</p>
       </div>
 
-      {/* Selected Metadata Preview Interface */}
+      {sizeError && (
+        <div className="bg-neutral-50 border border-red-900 text-red-900 p-3 text-xs font-mono uppercase flex items-center gap-2 mb-4">
+          <AlertOctagon className="w-4 h-4 flex-shrink-0" />
+          <span>{sizeError}</span>
+        </div>
+      )}
+
       {activeFile && (
         <div className="bg-white border border-neutral-900 p-3 flex items-center justify-between mb-4 animate-fadeIn">
           <div className="flex items-center space-x-2 overflow-hidden">
@@ -110,7 +145,6 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
         </div>
       )}
 
-      {/* Context Verification Notifications Panel */}
       {statusMessage && (
         <div className={`p-3 text-xs font-mono uppercase flex items-center gap-2 mb-4 border ${
           statusMessage.type === "success" ? "bg-white border-neutral-900 text-neutral-900" : "bg-neutral-50 border-red-900 text-red-900"
@@ -120,7 +154,6 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
         </div>
       )}
 
-      {/* Immutable History Track Elements */}
       <div className="space-y-2 mt-4">
         <div className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-tight mb-1">Historical Audit Log Trail</div>
         {historicalSubmissions.length === 0 ? (
@@ -135,7 +168,7 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
               <div className="flex items-center space-x-3 flex-shrink-0 text-[11px] text-neutral-500">
                 <span>{new Date(item.uploaded_at).toLocaleDateString()}</span>
                 <a
-                  href={`https://supabase.co/storage/v1/object/authenticated/${item.storage_path}`}
+                  href={`/api/v1/evidence/${item.id}/download/`}
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-neutral-900 transition-colors"

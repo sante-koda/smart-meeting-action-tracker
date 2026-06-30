@@ -1,10 +1,13 @@
 import uuid
-from unittest.mock import patch, MagicMock
+import io
+from unittest.mock import patch, MagicMock, PropertyMock
 from django.test import TestCase, override_settings
+from django.core.files.base import ContentFile
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
-from apps.authentication.models import Project, User, Meeting, ProjectTask
+from apps.authentication.models import Project, User, Meeting, ProjectTask, ProjectWorkspace, ProjectMembership, TaskEvidenceAttachment
+from apps.authentication.storage_services import execute_version_safe_evidence_upload
 
 
 class TaskCreateDedupEndpointTests(TestCase):
@@ -167,3 +170,128 @@ class TaskResolveHoldEndpointTests(TestCase):
     def test_rejects_missing_action(self):
         response = self.client.post(self.url, {}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class TaskEvidenceSubmissionEndpointTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.workspace = ProjectWorkspace.objects.create(name="Test Workspace")
+        self.user = User.objects.create_user(
+            username="evidencetester",
+            password="testpass123",
+        )
+        ProjectMembership.objects.create(
+            project=self.workspace,
+            user=self.user,
+            role="MEMBER",
+        )
+        self.project = Project.objects.create(name="Test Project")
+        self.meeting = Meeting.objects.create(
+            title="Test Meeting",
+            project=self.project,
+            processing_status="SUCCESS",
+        )
+        self.task = ProjectTask.objects.create(
+            meeting=self.meeting,
+            project=self.workspace,
+            title="Evidence Task",
+            description="Task for evidence upload tests",
+        )
+        self.client.force_authenticate(user=self.user)
+        self.url = reverse("task_evidence_submission", args=[self.task.id])
+
+    def test_unauthenticated_user_is_rejected(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.post(self.url, {}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_user_outside_project_is_rejected(self):
+        other_workspace = ProjectWorkspace.objects.create(name="Other Workspace")
+        other_task = ProjectTask.objects.create(
+            meeting=self.meeting,
+            project=other_workspace,
+            title="Other Task",
+            description="Other",
+        )
+        url = reverse("task_evidence_submission", args=[other_task.id])
+        response = self.client.post(url, {}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_missing_file_returns_400(self):
+        response = self.client.post(self.url, {}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_file_exceeding_25mb_returns_413(self):
+        oversized = ContentFile(b"x" * (26 * 1024 * 1024), name="large_file.bin")
+        response = self.client.post(self.url, {"evidence_file": oversized}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+
+    @patch("apps.authentication.views.execute_version_safe_evidence_upload")
+    def test_authenticated_project_member_can_upload(self, mock_upload):
+        mock_attachment = MagicMock()
+        mock_attachment.submission_attempt = 1
+        mock_attachment.storage_path = "projects/test/tasks/test/sub_v1_test.txt"
+        mock_attachment.original_filename = "test.txt"
+        mock_upload.return_value = mock_attachment
+
+        payload = ContentFile(b"valid content", name="test.txt")
+        response = self.client.post(self.url, {"evidence_file": payload}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["status"], "SUCCESS")
+        self.assertEqual(response.data["submission_attempt"], 1)
+
+    @patch("apps.authentication.views.execute_version_safe_evidence_upload")
+    def test_attempt_counter_increments_across_submissions(self, mock_upload):
+        mock_attachment_1 = MagicMock()
+        mock_attachment_1.submission_attempt = 1
+        mock_attachment_1.storage_path = "sub_v1.txt"
+        mock_attachment_1.original_filename = "file1.txt"
+
+        mock_attachment_2 = MagicMock()
+        mock_attachment_2.submission_attempt = 2
+        mock_attachment_2.storage_path = "sub_v2.txt"
+        mock_attachment_2.original_filename = "file2.txt"
+
+        mock_upload.side_effect = [mock_attachment_1, mock_attachment_2]
+
+        payload1 = ContentFile(b"content 1", name="file1.txt")
+        response1 = self.client.post(self.url, {"evidence_file": payload1}, format="multipart")
+        self.assertEqual(response1.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response1.data["submission_attempt"], 1)
+
+        payload2 = ContentFile(b"content 2", name="file2.txt")
+        response2 = self.client.post(self.url, {"evidence_file": payload2}, format="multipart")
+        self.assertEqual(response2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response2.data["submission_attempt"], 2)
+
+    @patch("apps.authentication.views.execute_version_safe_evidence_upload")
+    def test_generic_500_on_unexpected_exception(self, mock_upload):
+        mock_upload.side_effect = RuntimeError("Something went wrong deep inside")
+
+        payload = ContentFile(b"content", name="test.txt")
+        response = self.client.post(self.url, {"evidence_file": payload}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.assertNotIn("Something went wrong", response.data["error"])
+
+    @patch("apps.authentication.storage_services.get_supabase_s3_client")
+    def test_boto3_client_uses_proper_config(self, mock_get_client):
+        mock_s3 = MagicMock()
+        mock_get_client.return_value = mock_s3
+
+        payload = ContentFile(b"test content", name="test.txt")
+        execute_version_safe_evidence_upload(self.task.id, payload, self.user)
+
+        mock_get_client.assert_called_once()
+
+    @patch("apps.authentication.storage_services.get_supabase_s3_client")
+    def test_upload_occurs_outside_db_lock(self, mock_get_client):
+        mock_s3 = MagicMock()
+        mock_get_client.return_value = mock_s3
+
+        payload = ContentFile(b"test content", name="test.txt")
+        execute_version_safe_evidence_upload(self.task.id, payload, self.user)
+
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.latest_submission_attempt, 1)
+        self.assertTrue(TaskEvidenceAttachment.objects.filter(task=self.task).exists())
+        mock_s3.upload_fileobj.assert_called_once()

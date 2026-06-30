@@ -1,13 +1,16 @@
 import uuid
+import logging
 from django.db import transaction
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from rest_framework import serializers, viewsets, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from apps.authentication.models import User, Project, ProjectTask, ProjectTaskContextSegment
+
+logger = logging.getLogger(__name__)
+from apps.authentication.models import User, Project, ProjectTask, ProjectTaskContextSegment, TaskEvidenceAttachment
 from apps.authentication.oauth_services import validate_google_id_token
 from apps.authentication.auth_utils import set_refresh_cookie
 from apps.meetings.models import Meeting
@@ -206,6 +209,7 @@ def fetch_extracted_tasks_by_meeting(request, meeting_id):
     return Response({"meeting_id": str(meeting.id), "tasks": serialized_data}, status=200)
 
 
+from django.conf import settings
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
 from apps.authentication.services import execute_merge_context_resolution, execute_override_commit_resolution
@@ -373,6 +377,9 @@ class KanbanBoardWorkspaceViewSet(viewsets.ModelViewSet):
         serializer.save()
 
 
+MAX_EVIDENCE_UPLOAD_SIZE = 25 * 1024 * 1024  # 25 MB
+
+
 class TaskEvidenceSubmissionAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
@@ -381,27 +388,47 @@ class TaskEvidenceSubmissionAPIView(APIView):
         file_payload = request.FILES.get('evidence_file')
         if not file_payload:
             return Response({"error": "Missing parameter data payload: 'evidence_file' required."}, status=status.HTTP_400_BAD_REQUEST)
-            
+
+        if file_payload.size > MAX_EVIDENCE_UPLOAD_SIZE:
+            return Response(
+                {"error": "File size exceeds the 25 MB upload limit. Please select a smaller file."},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+
         try:
             task = ProjectTask.objects.get(id=task_id)
-            
-            # Enforce access permissions to ensure the actor belongs to the project workspace
+
             has_access = ProjectMembership.objects.filter(project_id=task.project_id, user=request.user).exists()
             if not has_access:
                 return Response({"error": "Unauthorized identity frame context detected."}, status=status.HTTP_403_FORBIDDEN)
-                
-            # Direct file context items to streaming executors
+
             attachment = execute_version_safe_evidence_upload(task_id, file_payload, request.user)
-            
+
             return Response({
                 "status": "SUCCESS",
                 "message": f"Artifact written to space as tracking level version v{attachment.submission_attempt}.",
                 "submission_attempt": attachment.submission_attempt,
                 "storage_path": attachment.storage_path,
-                "original_filename": attachment.original_filename
+                "original_filename": attachment.original_filename,
             }, status=status.HTTP_201_CREATED)
-            
+
         except ProjectTask.DoesNotExist:
             return Response({"error": "Target tracking entity could not be verified."}, status=status.HTTP_404_NOT_FOUND)
-        except Exception as system_fault:
-            return Response({"error": f"Fulfillment subsystem fault encountered: {str(system_fault)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            logger.exception("Evidence upload failed with unexpected error")
+            return Response({"error": "An internal server error occurred. Please try again later."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class EvidenceDownloadAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, attachment_id):
+        attachment = get_object_or_404(TaskEvidenceAttachment, id=attachment_id)
+        task = attachment.task
+        has_access = ProjectMembership.objects.filter(project_id=task.project_id, user=request.user).exists()
+        if not has_access:
+            return Response({"error": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
+
+        public_base = settings.SUPABASE_STORAGE_PUBLIC_URL.rstrip('/')
+        download_url = f"{public_base}/{attachment.storage_path}"
+        return redirect(download_url)
