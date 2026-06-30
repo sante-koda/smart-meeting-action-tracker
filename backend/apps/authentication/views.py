@@ -207,7 +207,9 @@ def fetch_extracted_tasks_by_meeting(request, meeting_id):
 
 
 from rest_framework.views import APIView
+from rest_framework.parsers import MultiPartParser, FormParser
 from apps.authentication.services import execute_merge_context_resolution, execute_override_commit_resolution
+from apps.authentication.storage_services import execute_version_safe_evidence_upload
 
 from django.core.exceptions import PermissionDenied
 
@@ -369,3 +371,37 @@ class KanbanBoardWorkspaceViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.save()
+
+
+class TaskEvidenceSubmissionAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, task_id):
+        file_payload = request.FILES.get('evidence_file')
+        if not file_payload:
+            return Response({"error": "Missing parameter data payload: 'evidence_file' required."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        try:
+            task = ProjectTask.objects.get(id=task_id)
+            
+            # Enforce access permissions to ensure the actor belongs to the project workspace
+            has_access = ProjectMembership.objects.filter(project_id=task.project_id, user=request.user).exists()
+            if not has_access:
+                return Response({"error": "Unauthorized identity frame context detected."}, status=status.HTTP_403_FORBIDDEN)
+                
+            # Direct file context items to streaming executors
+            attachment = execute_version_safe_evidence_upload(task_id, file_payload, request.user)
+            
+            return Response({
+                "status": "SUCCESS",
+                "message": f"Artifact written to space as tracking level version v{attachment.submission_attempt}.",
+                "submission_attempt": attachment.submission_attempt,
+                "storage_path": attachment.storage_path,
+                "original_filename": attachment.original_filename
+            }, status=status.HTTP_201_CREATED)
+            
+        except ProjectTask.DoesNotExist:
+            return Response({"error": "Target tracking entity could not be verified."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as system_fault:
+            return Response({"error": f"Fulfillment subsystem fault encountered: {str(system_fault)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
