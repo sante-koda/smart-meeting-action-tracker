@@ -30,7 +30,34 @@ class TranscriptSegment(models.Model):
     class Meta:
         ordering = ['start_time']
 
+class ProjectWorkspace(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'tenant_project_workspace'
+
+class ProjectMembership(models.Model):
+    ROLE_CHOICES = [
+        ('LEADER', 'Project Leader'),
+        ('MEMBER', 'Project Member'),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(ProjectWorkspace, on_delete=models.CASCADE, related_name='memberships')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_roles')
+    role = models.CharField(max_length=16, choices=ROLE_CHOICES)
+
+    class Meta:
+        db_table = 'tenant_project_membership'
+        unique_together = ('project', 'user')
+
 class ProjectTask(models.Model):
+    KANBAN_COLUMN_CHOICES = [
+        ('TODO', 'To Do'),
+        ('IN_PROGRESS', 'In Progress'),
+        ('DONE', 'Done'),
+    ]
     STATUS_CHOICES = [
         ('ACTIVE', 'Active'),
         ('DUPLICATE_HOLD', 'Duplicate Hold'),
@@ -39,10 +66,12 @@ class ProjectTask(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     meeting = models.ForeignKey('meetings.Meeting', on_delete=models.CASCADE, related_name='tasks')
+    project = models.ForeignKey(ProjectWorkspace, on_delete=models.CASCADE, null=True, related_name='tasks')
     title = models.CharField(max_length=255)
     description = models.TextField()
     assignees = models.JSONField(default=list)
     status = models.CharField(max_length=32, choices=STATUS_CHOICES, default='ACTIVE')
+    kanban_column = models.CharField(max_length=16, choices=KANBAN_COLUMN_CHOICES, default='TODO')
     embedding = VectorField(dimensions=384, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
