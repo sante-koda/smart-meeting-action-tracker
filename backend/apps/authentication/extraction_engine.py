@@ -70,25 +70,23 @@ def execute_structured_ai_extraction(meeting_id_str: str) -> bool:
                     assignees=task_data.assignees
                 )
 
-                matched_at_least_one_segment = False
+                matched_segment_ids = set()
                 for quote in task_data.supporting_quote_strings:
                     for idx, seg in enumerate(segments):
                         if f"[{idx}]" in quote or seg.text in quote:
-                            ProjectTaskContextSegment.objects.create(
-                                project_task=task_record,
-                                transcript_segment=seg
-                            )
-                            matched_at_least_one_segment = True
+                            if seg.id not in matched_segment_ids:
+                                ProjectTaskContextSegment.objects.create(
+                                    project_task=task_record,
+                                    transcript_segment=seg
+                                )
+                                matched_segment_ids.add(seg.id)
                             break
 
-                if not matched_at_least_one_segment and segments:
+                if not matched_segment_ids and segments:
                     ProjectTaskContextSegment.objects.create(
                         project_task=task_record,
                         transcript_segment=segments[0]
                     )
-
-            meeting.processing_status = 'SUCCESS'
-            meeting.save()
 
         logger.info(f"AI Task Extraction Engine completed successfully for meeting context: {meeting_id_str}")
         return True
@@ -98,7 +96,7 @@ def execute_structured_ai_extraction(meeting_id_str: str) -> bool:
         try:
             with transaction.atomic():
                 meeting = Meeting.objects.get(id=meeting_id_str)
-                meeting.processing_status = 'FAILURE'
+                meeting.error_log = (meeting.error_log or '') + f"\nAI Extraction error: {str(exc)}"
                 meeting.save()
         except Exception:
             pass

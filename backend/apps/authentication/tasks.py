@@ -108,3 +108,15 @@ def execute_async_meeting_processing_pipeline(self, meeting_id_str: str):
                 logger.error(f"Meeting cannot be marked as FAILURE; row missing: {meeting_id_str}")
 
         raise self.retry(exc=exc, countdown=10)
+
+
+@shared_task(bind=True)
+def run_ai_task_extraction(self, meeting_id_str: str):
+    logger.info(f"AI task extraction task started for meeting: {meeting_id_str}")
+    from apps.authentication.extraction_engine import execute_structured_ai_extraction
+    success = execute_structured_ai_extraction(meeting_id_str)
+    if success:
+        logger.info(f"AI task extraction completed for meeting: {meeting_id_str}")
+    else:
+        logger.warning(f"AI task extraction failed for meeting: {meeting_id_str}")
+    return success

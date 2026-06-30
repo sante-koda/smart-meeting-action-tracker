@@ -13,7 +13,6 @@ from apps.authentication.auth_utils import set_refresh_cookie
 from apps.meetings.models import Meeting
 from apps.authentication.models import TranscriptSegment
 from apps.authentication.tasks import execute_async_meeting_processing_pipeline
-from apps.authentication.extraction_engine import execute_structured_ai_extraction
 
 
 @api_view(['GET'])
@@ -181,19 +180,107 @@ class ExtractedProjectTaskOutboundSerializer(serializers.ModelSerializer):
         return [str(m.transcript_segment_id) for m in mappings]
 
 @api_view(['POST'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def trigger_ai_task_extraction_endpoint(request, meeting_id):
     meeting = get_object_or_404(Meeting, id=meeting_id)
-    success = execute_structured_ai_extraction(str(meeting.id))
+    if meeting.project != request.user.project:
+        return Response({"detail": "Access denied."}, status=403)
+    from apps.authentication.tasks import run_ai_task_extraction
+    run_ai_task_extraction.delay(str(meeting.id))
 
-    if success:
-        return Response({"status": "SUCCESS", "message": "Structured tasks parsed and saved successfully."}, status=200)
-    return Response({"status": "FAILURE", "message": "Extraction pipeline failed or transcript data was missing."}, status=500)
+    return Response({
+        "status": "ACCEPTED",
+        "message": "AI task extraction queued for processing."
+    }, status=202)
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def fetch_extracted_tasks_by_meeting(request, meeting_id):
     meeting = get_object_or_404(Meeting, id=meeting_id)
+    if meeting.project != request.user.project:
+        return Response({"detail": "Access denied."}, status=403)
     tasks_queryset = meeting.tasks.all().prefetch_related('context_mappings')
     serialized_data = ExtractedProjectTaskOutboundSerializer(tasks_queryset, many=True).data
     return Response({"meeting_id": str(meeting.id), "tasks": serialized_data}, status=200)
+
+
+from apps.authentication.deduplication_engine import evaluate_and_persist_agile_task
+from pgvector.django import CosineDistance
+
+
+class ProductionTaskVerificationPayloadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProjectTask
+        fields = ['id', 'title', 'description', 'assignees', 'status', 'created_at']
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def register_and_deduplicate_task_endpoint(request, meeting_id):
+    meeting = get_object_or_404(Meeting, id=meeting_id)
+    if meeting.project != request.user.project:
+        return Response({"detail": "Access denied."}, status=403)
+
+    title = request.data.get('title', '').strip()
+    description = request.data.get('description', '').strip()
+    assignees = request.data.get('assignees', [])
+
+    if not title:
+        return Response({"error": "title is required."}, status=400)
+    if not description:
+        return Response({"error": "description is required."}, status=400)
+    if not isinstance(assignees, list):
+        return Response({"error": "assignees must be a list."}, status=400)
+
+    task, is_duplicate = evaluate_and_persist_agile_task(str(meeting.id), title, description, assignees)
+
+    response_payload = {
+        "task_id": str(task.id),
+        "is_duplicate_collision": is_duplicate,
+        "assigned_status": task.status
+    }
+
+    if is_duplicate and task.embedding:
+        conflicting_item = ProjectTask.objects.filter(
+            meeting_id=meeting.id,
+            status='ACTIVE'
+        ).exclude(
+            id=task.id
+        ).annotate(
+            dist=CosineDistance('embedding', task.embedding)
+        ).order_by('dist').first()
+
+        if conflicting_item:
+            response_payload["conflicting_match"] = {
+                "id": str(conflicting_item.id),
+                "title": conflicting_item.title,
+                "description": conflicting_item.description,
+                "calculated_distance": float(conflicting_item.dist)
+            }
+
+    return Response(response_payload, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def manually_resolve_duplicate_hold_state(request, task_id):
+    task = get_object_or_404(ProjectTask, id=task_id)
+    if task.meeting.project != request.user.project:
+        return Response({"detail": "Access denied."}, status=403)
+
+    if task.status != 'DUPLICATE_HOLD':
+        return Response({"error": "Task is not in DUPLICATE_HOLD state."}, status=400)
+
+    resolution_strategy = request.data.get('action', '').strip().upper()
+
+    if resolution_strategy == 'FORCE_RELEASE':
+        task.status = 'ACTIVE'
+        task.save()
+        return Response({"status": "SUCCESS", "message": "Task released to project boards successfully."})
+
+    elif resolution_strategy == 'DISCARD':
+        task.status = 'RESOLVED_DISCARDED'
+        task.save()
+        return Response({"status": "SUCCESS", "message": "Duplicate task reference removed from workspace pools."})
+
+    return Response({"error": "Unsupported action. Use 'FORCE_RELEASE' or 'DISCARD'."}, status=400)
