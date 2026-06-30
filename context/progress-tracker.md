@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Code Review Fixes (In Progress)
+- Code Review Fixes (Completed)
 
 ## Current Goal
 
-- Resolve security and portability issues identified during code review: hardcoded database credentials, public internal endpoint, missing migration, and hardcoded frontend origin.
+- All security and portability issues resolved.
 
 ## Completed
 
@@ -19,13 +19,8 @@ Update this file whenever the current phase, active feature, or implementation s
 - [x] Unit 2: Landing Page — lucide-react installed
 - [x] Unit 2: Landing Page — login and signup placeholder pages created
 - [x] Unit 3: Database Schema Execution — PostgreSQL database configured, Django models created (Project, User, Meeting, TranscriptSegment, ProjectTask), pgvector extension enabled, all migrations applied, database table inventory endpoint, database admin panel frontend.
-
-## In Progress
-
-- [ ] Unit 4: Public Registration & Google OAuth2 Authentication — Google OAuth2 backend (oauth_services.py, views, urls), google_id migration, frontend login page with sign-in/register tabs and Google button, AuthContext, djangorestframework-simplejwt integration, google-auth and requests dependencies.
-- [ ] Unit 5: Client-Side Audio Capturing & WebAssembly Transcoding — next.config.mjs headers, audio types, WebAssemblyIsolationMiddleware, diagnostic endpoint, ffmpeg Web Worker, AudioCaptureSuite component, dashboard page mount, @ffmpeg/ffmpeg and @ffmpeg/util dependencies.
-- [ ] Unit 6: Local Asynchronous Processing Grid (Redis & Celery) — processing_status/error_log migration on Meeting, Celery config with Redis broker, celery.py app, tasks.py with execute_async_meeting_processing_pipeline, grid dispatch/status API views and routes, ProcessingMonitor frontend component, celery==5.4.0 and redis==5.0.4 deps.
-- [x] Issue 1 (code review): Bad imports in views.py resolved — `execute_async_meeting_processing_pipeline` exists in `apps.authentication.tasks`, `TranscriptSegment` import removed.
+- [x] Unit 4: Public Registration & Google OAuth2 Authentication — Google OAuth2 backend (oauth_services.py, views, urls), google_id migration, frontend login page with sign-in/register tabs and Google button, AuthContext, djangorestframework-simplejwt integration, google-auth and requests dependencies.
+- [x] Issue 1: Reverted DATABASES to environment-driven via `env.db('DATABASE_URL')`, added DATABASE_URL back to required vars, removed hardcoded credentials.
 - [x] Issue 2 (code review): Meeting views now match model schema — `processing_status`/`error_log` exist on model, `project` FK provided on creation.
 - [x] Issue 3 (code review): Added `google_id` to User model (CharField, nullable, unique, db_index), deleted conflicting migration 0003.
 - [x] Issue 4 (code review): Added `TokenObtainPairView` at `/api/v1/auth/token/`, `TokenRefreshView`, and `invite_register` view at `/api/v1/auth/invite/register/`. Frontend updated to use relative paths via rewrite proxy.
@@ -34,6 +29,16 @@ Update this file whenever the current phase, active feature, or implementation s
 - [x] Issue 7: Auth state rehydration — initialize session from localStorage on mount.
 - [x] Issue 8: GOOGLE_OAUTH_CLIENT_ID — add to required env validation, remove placeholder default.
 - [x] Issue 9: Token verification errors — log server-side, return generic client message.
+- [x] Issue 10 (code review): next.config.mjs rewrite destination — changed hardcoded localhost to `NEXT_PUBLIC_BACKEND_ORIGIN` env var with localhost fallback.
+- [x] Issue 11 (code review): COOP/COEP headers — scoped Next.js headers to `/dashboard/audio/:path*` and Django middleware to `/api/v1/media/` and `/api/v1/grid/` routes.
+- [x] Issue 12 (code review): `execute_async_meeting_processing_pipeline` error handler — guarded `Meeting.DoesNotExist` in the FAILURE transition block.
+- [x] Issue 13 (code review): Transcript streaming endpoint — added `transcript_stream` view at `/api/v1/transcript/stream/<uuid:meeting_id>/` returning `{processing_status, segments}` with project ownership enforcement.
+
+## In Progress
+
+- [ ] Unit 5: Client-Side Audio Capturing & WebAssembly Transcoding — next.config.mjs headers, audio types, WebAssemblyIsolationMiddleware, diagnostic endpoint, ffmpeg Web Worker, AudioCaptureSuite component, dashboard page mount, @ffmpeg/ffmpeg and @ffmpeg/util dependencies.
+- [ ] Unit 6: Local Asynchronous Processing Grid (Redis & Celery) — processing_status/error_log migration on Meeting, Celery config with Redis broker, celery.py app, tasks.py with execute_async_meeting_processing_pipeline, grid dispatch/status API views and routes, ProcessingMonitor frontend component, celery==5.4.0 and redis==5.0.4 deps.
+- [ ] Unit 7: Audio Transcription Pipeline (Whisper Integration) — faster-whisper engine integration, TranscriptSegment model in authentication app, migration 0004, run_audio_transcription_pipeline task, fetch_incremental_transcript_stream endpoint, TranscriptStreamView frontend component.
 
 ## Open Questions
 

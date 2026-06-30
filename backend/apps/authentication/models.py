@@ -16,3 +16,15 @@ class User(AbstractUser):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True, related_name='users')
     role = models.CharField(max_length=15, choices=ROLE_CHOICES, default='MEMBER')
     google_id = models.CharField(max_length=255, null=True, blank=True, unique=True, db_index=True)
+
+class TranscriptSegment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey('meetings.Meeting', on_delete=models.CASCADE, related_name='transcript_segments')
+    start_time = models.FloatField(db_index=True)
+    end_time = models.FloatField()
+    speaker_label = models.CharField(max_length=64, default="SPEAKER_UNKNOWN")
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['start_time']

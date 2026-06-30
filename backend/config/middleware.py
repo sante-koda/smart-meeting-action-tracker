@@ -8,6 +8,7 @@ class WebAssemblyIsolationMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        response["Cross-Origin-Opener-Policy"] = "same-origin"
-        response["Cross-Origin-Embedder-Policy"] = "require-corp"
+        if request.path.startswith('/api/v1/media/') or request.path.startswith('/api/v1/grid/'):
+            response["Cross-Origin-Opener-Policy"] = "same-origin"
+            response["Cross-Origin-Embedder-Policy"] = "require-corp"
         return response
