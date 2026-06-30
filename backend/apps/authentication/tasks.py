@@ -99,9 +99,12 @@ def execute_async_meeting_processing_pipeline(self, meeting_id_str: str):
         logger.error(f"Uncaught pipeline disruption surfaced on worker grid: {str(exc)}")
 
         with transaction.atomic():
-            meeting = Meeting.objects.select_for_update().get(id=meeting_id_str)
-            meeting.processing_status = 'FAILURE'
-            meeting.error_log = f"Exception raised: {str(exc)}"
-            meeting.save()
+            try:
+                meeting = Meeting.objects.select_for_update().get(id=meeting_id_str)
+                meeting.processing_status = 'FAILURE'
+                meeting.error_log = f"Exception raised: {str(exc)}"
+                meeting.save()
+            except Meeting.DoesNotExist:
+                logger.error(f"Meeting cannot be marked as FAILURE; row missing: {meeting_id_str}")
 
         raise self.retry(exc=exc, countdown=10)

@@ -10,6 +10,7 @@ from apps.authentication.models import User, Project
 from apps.authentication.oauth_services import validate_google_id_token
 from apps.authentication.auth_utils import set_refresh_cookie
 from apps.meetings.models import Meeting
+from apps.authentication.models import TranscriptSegment
 from apps.authentication.tasks import execute_async_meeting_processing_pipeline
 
 
@@ -127,6 +128,21 @@ def initiate_meeting_analysis_job(request):
         "title": meeting.title,
         "processing_status": meeting.processing_status
     }, status=202)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def transcript_stream(request, meeting_id):
+    meeting = get_object_or_404(Meeting, id=meeting_id)
+    if meeting.project != request.user.project:
+        return Response({"detail": "Access denied."}, status=403)
+    segments = TranscriptSegment.objects.filter(meeting=meeting).values(
+        'id', 'speaker_label', 'text', 'start_time', 'end_time'
+    )
+    return Response({
+        "processing_status": meeting.processing_status,
+        "segments": list(segments)
+    }, status=200)
 
 
 @api_view(['GET'])

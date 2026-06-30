@@ -29,6 +29,10 @@ Update this file whenever the current phase, active feature, or implementation s
 - [x] Issue 7: Auth state rehydration — initialize session from localStorage on mount.
 - [x] Issue 8: GOOGLE_OAUTH_CLIENT_ID — add to required env validation, remove placeholder default.
 - [x] Issue 9: Token verification errors — log server-side, return generic client message.
+- [x] Issue 10 (code review): next.config.mjs rewrite destination — changed hardcoded localhost to `NEXT_PUBLIC_BACKEND_ORIGIN` env var with localhost fallback.
+- [x] Issue 11 (code review): COOP/COEP headers — scoped Next.js headers to `/dashboard/audio/:path*` and Django middleware to `/api/v1/media/` and `/api/v1/grid/` routes.
+- [x] Issue 12 (code review): `execute_async_meeting_processing_pipeline` error handler — guarded `Meeting.DoesNotExist` in the FAILURE transition block.
+- [x] Issue 13 (code review): Transcript streaming endpoint — added `transcript_stream` view at `/api/v1/transcript/stream/<uuid:meeting_id>/` returning `{processing_status, segments}` with project ownership enforcement.
 
 ## In Progress
 
