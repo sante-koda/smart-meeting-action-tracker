@@ -15,7 +15,11 @@ def verify_user_is_project_leader(user, project_id):
 
 @transaction.atomic
 def execute_merge_context_resolution(conflict_id, user):
-    conflict = TaskDuplicateConflict.objects.select_for_update().get(id=conflict_id)
+    try:
+        conflict = TaskDuplicateConflict.objects.select_for_update().get(id=conflict_id)
+    except TaskDuplicateConflict.DoesNotExist:
+        raise ValueError("Conflict record not found.")
+
     if conflict.status != 'PENDING':
         raise ValueError("Conflict record has already been processed.")
 
@@ -29,11 +33,10 @@ def execute_merge_context_resolution(conflict_id, user):
         "resolution_timestamp": str(conflict.created_at)
     }
 
-    if not target_task.historical_lineage_tags:
-        target_task.historical_lineage_tags = []
-
-    target_task.historical_lineage_tags.append(new_lineage_entry)
-    target_task.save()
+    current_tags = list(target_task.historical_lineage_tags) if target_task.historical_lineage_tags else []
+    current_tags.append(new_lineage_entry)
+    target_task.historical_lineage_tags = current_tags
+    target_task.save(update_fields=['historical_lineage_tags'])
 
     conflict.status = 'MERGED'
     conflict.save()
@@ -43,7 +46,11 @@ def execute_merge_context_resolution(conflict_id, user):
 
 @transaction.atomic
 def execute_override_commit_resolution(conflict_id, user):
-    conflict = TaskDuplicateConflict.objects.select_for_update().get(id=conflict_id)
+    try:
+        conflict = TaskDuplicateConflict.objects.select_for_update().get(id=conflict_id)
+    except TaskDuplicateConflict.DoesNotExist:
+        raise ValueError("Conflict record not found.")
+
     if conflict.status != 'PENDING':
         raise ValueError("Conflict record has already been processed.")
 
@@ -51,6 +58,7 @@ def execute_override_commit_resolution(conflict_id, user):
 
     new_task = ProjectTask.objects.create(
         project=conflict.project,
+        meeting=conflict.existing_task.meeting,
         title=conflict.proposed_title,
         description=conflict.proposed_description,
         kanban_column='TODO',

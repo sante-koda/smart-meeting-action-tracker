@@ -209,6 +209,8 @@ def fetch_extracted_tasks_by_meeting(request, meeting_id):
 from rest_framework.views import APIView
 from apps.authentication.services import execute_merge_context_resolution, execute_override_commit_resolution
 
+from django.core.exceptions import PermissionDenied
+
 from apps.authentication.deduplication_engine import evaluate_and_persist_agile_task
 from pgvector.django import CosineDistance
 

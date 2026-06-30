@@ -32,7 +32,7 @@ function SplitScreenConflictPortal({
     setInternalError(null);
 
     try {
-      const endpointTarget = `http://localhost:8000/api/v1/tasks/conflict/${conflictId}/${routeType}/`;
+      const endpointTarget = `/api/v1/tasks/conflict/${conflictId}/${routeType}/`;
       const response = await fetch(endpointTarget, {
         method: "POST",
         headers: { "Content-Type": "application/json" }
@@ -177,20 +177,7 @@ export default function KanbanDashboardPage() {
     id: string;
     existingTask: { id: string; title: string; description: string; currentColumn: string };
     proposedTask: { title: string; description: string; distanceScore: number };
-  } | null>({
-    id: "b45a8aa1-9981-4cf4-bc42-df212bba7111",
-    existingTask: {
-      id: "2",
-      title: "Implement pgvector pipeline",
-      description: "Set up high dimensional distance thresholds.",
-      currentColumn: "IN_PROGRESS"
-    },
-    proposedTask: {
-      title: "Deploy pgvector vector storage arrays",
-      description: "Initialize high dimensional data array tracking parameters into active table models.",
-      distanceScore: 0.0834
-    }
-  });
+  } | null>(null);
 
   const triggerColumnTransition = async (taskId: string, targetColumn: "TODO" | "IN_PROGRESS" | "DONE") => {
     if (currentRole === "MEMBER") {

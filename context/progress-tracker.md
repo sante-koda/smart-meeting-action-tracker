@@ -52,6 +52,7 @@ Update this file whenever the current phase, active feature, or implementation s
 - [x] Unit 10: Multi-Tenant Role-Aware Kanban Interface — migration 0008, ProjectWorkspace/ProjectMembership models, IsProjectLeaderOrReadOnly permission, KanbanBoardWorkspaceViewSet, kanban routes, KanbanDashboardPage frontend with role-based locked/unlocked states.
 - [x] Rec 2: Fix kanban RBAC enforcement — NameError fix (ProjectWorkspace before ProjectTask), cross-project create bypass fix (URL-only project_id), read-scope enforcement (membership required for reads), kanban create meeting_id requirement, PATCH payload key alignment (column→kanban_column), relative API URL.
 - [x] Unit 11: Split-Screen Conflict Resolution Portal — TaskDuplicateConflict model, migration 0009, historical_lineage_tags field, services.py conflict resolution logic, ConflictMergeContextAPIView/ConflictOverrideCommitAPIView, endpoint routes, SplitScreenConflictPortal component, dashboard integration, RBAC leader enforcement, transactional double-resolution prevention.
+- [x] Rec 3: Fix Unit 11 review findings — portal auth, meeting on override, PermissionDenied NameError, lineage tags save, modal default state, conflict 404 handling.
 
 
 ## Open Questions
