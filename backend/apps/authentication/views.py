@@ -1,7 +1,7 @@
 import uuid
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework import serializers
+from rest_framework import serializers, viewsets, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -13,6 +13,8 @@ from apps.authentication.auth_utils import set_refresh_cookie
 from apps.meetings.models import Meeting
 from apps.authentication.models import TranscriptSegment
 from apps.authentication.tasks import execute_async_meeting_processing_pipeline
+from apps.authentication.permissions import IsProjectLeaderOrReadOnly
+from apps.authentication.models import ProjectWorkspace, ProjectMembership
 
 
 @api_view(['GET'])
@@ -284,3 +286,40 @@ def manually_resolve_duplicate_hold_state(request, task_id):
         return Response({"status": "SUCCESS", "message": "Duplicate task reference removed from workspace pools."})
 
     return Response({"error": "Unsupported action. Use 'FORCE_RELEASE' or 'DISCARD'."}, status=400)
+
+
+class ProjectTaskKanbanSerializer(serializers.ModelSerializer):
+    column = serializers.CharField(source='kanban_column')
+
+    class Meta:
+        model = ProjectTask
+        fields = ['id', 'title', 'description', 'assignees', 'status', 'column', 'created_at']
+
+class KanbanBoardWorkspaceViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, IsProjectLeaderOrReadOnly]
+    serializer_class = ProjectTaskKanbanSerializer
+    lookup_field = 'id'
+
+    def get_queryset(self):
+        project_id = self.kwargs.get('project_id')
+        return ProjectTask.objects.filter(project_id=project_id, status='ACTIVE')
+
+    def list(self, request, project_id=None):
+        project = get_object_or_404(ProjectWorkspace, id=project_id)
+        tasks = self.get_queryset()
+        serializer = self.get_serializer(tasks, many=True)
+
+        membership = ProjectMembership.objects.filter(project=project, user=request.user).first()
+        resolved_role = membership.role if membership else "MEMBER"
+
+        return Response({
+            "project_id": str(project.id),
+            "project_name": project.name,
+            "user_context_role": resolved_role,
+            "tasks": serializer.data
+        }, status=status.HTTP_200_OK)
+
+    def perform_create(self, serializer):
+        project_id = self.kwargs.get('project_id')
+        project = get_object_or_404(ProjectWorkspace, id=project_id)
+        serializer.save(project=project)

@@ -5,10 +5,11 @@ Update this file whenever the current phase, active feature, or implementation s
 ## Current Phase
 
 - Unit 9: Vector Distance Deduplication Pipeline (Complete)
+- Unit 10: Multi-Tenant Role-Aware Kanban Interface (Complete)
 
 ## Current Goal
 
-- Implement pgvector-based semantic deduplication with sentence-transformers, dedup engine, resolution endpoints, and SplitScreenResolutionPortal UI.
+- Implement multi-tenant role-aware Kanban interface with RBAC, ProjectWorkspace/ProjectMembership models, and leader/member locked/unlocked states.
 
 ## Completed
 
@@ -48,7 +49,8 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## In Progress
 
-- [x] Unit 9: Vector Distance Deduplication Pipeline — embedding/status fields on ProjectTask, migration 0006, deduplication_engine.py, dedup/resolve endpoints, SplitScreenResolutionPortal frontend, sentence-transformers dep, threshold via env, lazy-loading, strict payload validation, IsAuthenticated on all mutation endpoints, relative API URLs in frontend, test coverage.
+- [x] Unit 10: Multi-Tenant Role-Aware Kanban Interface — migration 0008, ProjectWorkspace/ProjectMembership models, IsProjectLeaderOrReadOnly permission, KanbanBoardWorkspaceViewSet, kanban routes, KanbanDashboardPage frontend with role-based locked/unlocked states.
+
 
 ## Open Questions
 
