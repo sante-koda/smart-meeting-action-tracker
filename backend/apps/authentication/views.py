@@ -14,6 +14,8 @@ from apps.meetings.models import Meeting
 from apps.authentication.models import TranscriptSegment
 from apps.authentication.tasks import execute_async_meeting_processing_pipeline
 from apps.authentication.extraction_engine import execute_structured_ai_extraction
+from apps.authentication.deduplication_engine import evaluate_and_persist_agile_task
+from pgvector.django import CosineDistance
 
 
 @api_view(['GET'])
@@ -191,9 +193,75 @@ def trigger_ai_task_extraction_endpoint(request, meeting_id):
     return Response({"status": "FAILURE", "message": "Extraction pipeline failed or transcript data was missing."}, status=500)
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def fetch_extracted_tasks_by_meeting(request, meeting_id):
     meeting = get_object_or_404(Meeting, id=meeting_id)
     tasks_queryset = meeting.tasks.all().prefetch_related('context_mappings')
     serialized_data = ExtractedProjectTaskOutboundSerializer(tasks_queryset, many=True).data
     return Response({"meeting_id": str(meeting.id), "tasks": serialized_data}, status=200)
+
+
+class ProductionTaskVerificationPayloadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProjectTask
+        fields = ['id', 'title', 'description', 'assignees', 'status', 'created_at']
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def register_and_deduplicate_task_endpoint(request, meeting_id):
+    meeting = get_object_or_404(Meeting, id=meeting_id)
+    title = request.data.get('title', '').strip()
+    description = request.data.get('description', '').strip()
+    assignees = request.data.get('assignees', [])
+
+    if not title or not description:
+        return Response({"error": "Missing structural definition attributes inside payload configuration maps."}, status=400)
+
+    task, is_duplicate = evaluate_and_persist_agile_task(str(meeting.id), title, description, assignees)
+    
+    response_payload = {
+        "task_id": str(task.id),
+        "is_duplicate_collision": is_duplicate,
+        "assigned_status": task.status
+    }
+
+    if is_duplicate and task.embedding:
+        conflicting_item = ProjectTask.objects.filter(
+            meeting_id=meeting.id,
+            status='ACTIVE'
+        ).exclude(
+            id=task.id
+        ).annotate(
+            dist=CosineDistance('embedding', task.embedding)
+        ).order_by('dist').first()
+        
+        if conflicting_item:
+            response_payload["conflicting_match"] = {
+                "id": str(conflicting_item.id),
+                "title": conflicting_item.title,
+                "description": conflicting_item.description,
+                "calculated_distance": float(conflicting_item.dist)
+            }
+
+    return Response(response_payload, status=201)
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def manually_resolve_duplicate_hold_state(request, task_id):
+    task = get_object_or_404(ProjectTask, id=task_id)
+    resolution_strategy = request.data.get('action', '').strip().upper()
+
+    if task.status != 'DUPLICATE_HOLD':
+        return Response({"error": "Target task record configuration is not locked inside duplicate validation hold states."}, status=400)
+
+    if resolution_strategy == 'FORCE_RELEASE':
+        task.status = 'ACTIVE'
+        task.save()
+        return Response({"status": "SUCCESS", "message": "Task released to project boards successfully."})
+    
+    elif resolution_strategy == 'DISCARD':
+        task.status = 'RESOLVED_DISCARDED'
+        task.save()
+        return Response({"status": "SUCCESS", "message": "Duplicate task reference removed from workspace pools."})
+    
+    return Response({"error": "Unsupported resolution strategy parameter rule specified."}, status=400)

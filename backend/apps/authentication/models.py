@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from pgvector.django import VectorField
 
 class Project(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -30,12 +31,23 @@ class TranscriptSegment(models.Model):
         ordering = ['start_time']
 
 class ProjectTask(models.Model):
+    STATUS_CHOICES = [
+        ('ACTIVE', 'Active'),
+        ('DUPLICATE_HOLD', 'Duplicate Hold'),
+        ('RESOLVED_DISCARDED', 'Resolved Discarded'),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     meeting = models.ForeignKey('meetings.Meeting', on_delete=models.CASCADE, related_name='tasks')
     title = models.CharField(max_length=255)
     description = models.TextField()
     assignees = models.JSONField(default=list)
+    status = models.CharField(max_length=32, choices=STATUS_CHOICES, default='ACTIVE')
+    embedding = VectorField(dimensions=384, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'authentication_projecttask'
 
 class ProjectTaskContextSegment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

@@ -1,6 +1,6 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream, trigger_ai_task_extraction_endpoint, fetch_extracted_tasks_by_meeting
+from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream, trigger_ai_task_extraction_endpoint, fetch_extracted_tasks_by_meeting, register_and_deduplicate_task_endpoint, manually_resolve_duplicate_hold_state
 
 urlpatterns = [
     path('api/v1/auth/google/', google_oauth_authenticate, name='auth_google_callback'),
@@ -13,4 +13,6 @@ urlpatterns = [
     path('api/v1/transcript/stream/<uuid:meeting_id>/', transcript_stream, name='transcript_stream'),
     path('api/v1/ai/extract/<uuid:meeting_id>/', trigger_ai_task_extraction_endpoint, name='trigger_ai_extract'),
     path('api/v1/ai/tasks/<uuid:meeting_id>/', fetch_extracted_tasks_by_meeting, name='fetch_ai_tasks'),
+    path('api/v1/tasks/create-verify/<uuid:meeting_id>/', register_and_deduplicate_task_endpoint, name='task_create_verify'),
+    path('api/v1/tasks/resolve-hold/<uuid:task_id>/', manually_resolve_duplicate_hold_state, name='task_resolve_hold'),
 ]
