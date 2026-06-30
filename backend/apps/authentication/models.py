@@ -74,6 +74,7 @@ class ProjectTask(models.Model):
     kanban_column = models.CharField(max_length=16, choices=KANBAN_COLUMN_CHOICES, default='TODO')
     embedding = VectorField(dimensions=384, null=True, blank=True)
     historical_lineage_tags = models.JSONField(default=list, help_text="Stores historical transcript line hashes and origin parameters linked to this task item.")
+    latest_submission_attempt = models.IntegerField(default=0, help_text="Monotonically increasing counter for tracking total historical work submissions.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -106,3 +107,19 @@ class TaskDuplicateConflict(models.Model):
 
     class Meta:
         db_table = 'tasks_duplicate_conflict'
+
+
+class TaskEvidenceAttachment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey('ProjectTask', on_delete=models.CASCADE, related_name='evidence_attachments')
+    submission_attempt = models.IntegerField()
+    storage_path = models.CharField(max_length=1024, unique=True)
+    original_filename = models.CharField(max_length=255)
+    file_size_bytes = models.BigIntegerField()
+    uploaded_by = models.ForeignKey('User', on_delete=models.PROTECT, related_name='submitted_evidences')
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'tasks_evidence_attachment'
+        ordering = ['-submission_attempt']
+        unique_together = ('task', 'submission_attempt')

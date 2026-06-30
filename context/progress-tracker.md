@@ -6,10 +6,12 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - Unit 9: Vector Distance Deduplication Pipeline (Complete)
 - Unit 10: Multi-Tenant Role-Aware Kanban Interface (Complete)
+- Unit 12: Version-Safe Evidence Submission Tracker (Complete)
+- Rec 4: Evidence submission review fixes (In Progress)
 
 ## Current Goal
 
-- Fix kanban RBAC enforcement: NameError, cross-project create bypass, read-scope enforcement, PATCH payload alignment, meeting_id requirement for create.
+- Fix boto3 Config, refactor upload outside DB lock, enforce 25MB limit, fix exception handling, add download endpoint, fix frontend URL/auth/download, add tests.
 
 ## Completed
 
@@ -53,6 +55,7 @@ Update this file whenever the current phase, active feature, or implementation s
 - [x] Rec 2: Fix kanban RBAC enforcement — NameError fix (ProjectWorkspace before ProjectTask), cross-project create bypass fix (URL-only project_id), read-scope enforcement (membership required for reads), kanban create meeting_id requirement, PATCH payload key alignment (column→kanban_column), relative API URL.
 - [x] Unit 11: Split-Screen Conflict Resolution Portal — TaskDuplicateConflict model, migration 0009, historical_lineage_tags field, services.py conflict resolution logic, ConflictMergeContextAPIView/ConflictOverrideCommitAPIView, endpoint routes, SplitScreenConflictPortal component, dashboard integration, RBAC leader enforcement, transactional double-resolution prevention.
 - [x] Rec 3: Fix Unit 11 review findings — portal auth, meeting on override, PermissionDenied NameError, lineage tags save, modal default state, conflict 404 handling.
+- [x] Unit 12: Version-Safe Evidence Submission Tracker — migration 0010, TaskEvidenceAttachment model, latest_submission_attempt field, storage_services.py, TaskEvidenceSubmissionAPIView, evidence submission route, TaskEvidenceTracker frontend component, boto3 dependency, Supabase storage settings.
 
 
 ## Open Questions
