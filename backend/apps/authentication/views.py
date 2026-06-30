@@ -432,3 +432,59 @@ class EvidenceDownloadAPIView(APIView):
         public_base = settings.SUPABASE_STORAGE_PUBLIC_URL.rstrip('/')
         download_url = f"{public_base}/{attachment.storage_path}"
         return redirect(download_url)
+
+
+from apps.authentication.services import validate_project_tenancy
+
+
+class ProjectDashboardAPIView(APIView):
+    """
+    Multi-Tenant Project Core Endpoint.
+    Validates project tenancy and returns core Kanban board state and
+    meeting media records for the authenticated user's session.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, project_id):
+        try:
+            project = validate_project_tenancy(project_id, request.user)
+        except PermissionDenied as e:
+            return Response({"error": str(e)}, status=status.HTTP_403_FORBIDDEN)
+
+        membership = ProjectMembership.objects.filter(
+            project=project,
+            user=request.user
+        ).first()
+        resolved_role = membership.role if membership else "MEMBER"
+
+        tasks = ProjectTask.objects.filter(
+            project_id=project_id,
+            status='ACTIVE'
+        ).order_by('created_at')
+
+        member_project_ids = list(
+            User.objects.filter(
+                project_roles__project=project
+            ).values_list('project_id', flat=True).distinct()
+        )
+        meetings = Meeting.objects.filter(
+            project_id__in=member_project_ids
+        ).order_by('-created_at')[:20]
+
+        task_serializer = ProjectTaskKanbanSerializer(tasks, many=True)
+
+        return Response({
+            "project_id": str(project.id),
+            "project_name": project.name,
+            "user_context_role": resolved_role,
+            "tasks": task_serializer.data,
+            "recent_meetings": [
+                {
+                    "id": str(m.id),
+                    "title": m.title,
+                    "processing_status": m.processing_status,
+                    "created_at": m.created_at.isoformat(),
+                }
+                for m in meetings
+            ],
+        }, status=status.HTTP_200_OK)
