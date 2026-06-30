@@ -1,6 +1,6 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream
+from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream, trigger_ai_task_extraction_endpoint, fetch_extracted_tasks_by_meeting
 
 urlpatterns = [
     path('api/v1/auth/google/', google_oauth_authenticate, name='auth_google_callback'),
@@ -11,4 +11,6 @@ urlpatterns = [
     path('api/v1/grid/dispatch/', initiate_meeting_analysis_job, name='grid_dispatch'),
     path('api/v1/grid/status/<uuid:meeting_id>/', query_meeting_analysis_status, name='grid_status'),
     path('api/v1/transcript/stream/<uuid:meeting_id>/', transcript_stream, name='transcript_stream'),
+    path('api/v1/ai/extract/<uuid:meeting_id>/', trigger_ai_task_extraction_endpoint, name='trigger_ai_extract'),
+    path('api/v1/ai/tasks/<uuid:meeting_id>/', fetch_extracted_tasks_by_meeting, name='fetch_ai_tasks'),
 ]

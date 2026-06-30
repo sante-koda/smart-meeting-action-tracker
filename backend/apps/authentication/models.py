@@ -28,3 +28,20 @@ class TranscriptSegment(models.Model):
 
     class Meta:
         ordering = ['start_time']
+
+class ProjectTask(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    meeting = models.ForeignKey('meetings.Meeting', on_delete=models.CASCADE, related_name='tasks')
+    title = models.CharField(max_length=255)
+    description = models.TextField()
+    assignees = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+class ProjectTaskContextSegment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project_task = models.ForeignKey(ProjectTask, on_delete=models.CASCADE, related_name='context_mappings')
+    transcript_segment = models.ForeignKey('TranscriptSegment', on_delete=models.CASCADE, related_name='task_mappings')
+
+    class Meta:
+        db_table = 'tasks_projecttask_context_segments'
+        unique_together = ('project_task', 'transcript_segment')

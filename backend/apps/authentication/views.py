@@ -1,17 +1,19 @@
 import uuid
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from apps.authentication.models import User, Project
+from apps.authentication.models import User, Project, ProjectTask, ProjectTaskContextSegment
 from apps.authentication.oauth_services import validate_google_id_token
 from apps.authentication.auth_utils import set_refresh_cookie
 from apps.meetings.models import Meeting
 from apps.authentication.models import TranscriptSegment
 from apps.authentication.tasks import execute_async_meeting_processing_pipeline
+from apps.authentication.extraction_engine import execute_structured_ai_extraction
 
 
 @api_view(['GET'])
@@ -160,3 +162,38 @@ def query_meeting_analysis_status(request, meeting_id):
         "processing_status": meeting.processing_status,
         "error_log": meeting.error_log
     }, status=200)
+
+
+class TaskLineageSegmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProjectTaskContextSegment
+        fields = ['transcript_segment_id']
+
+class ExtractedProjectTaskOutboundSerializer(serializers.ModelSerializer):
+    context_segments = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProjectTask
+        fields = ['id', 'title', 'description', 'assignees', 'created_at', 'context_segments']
+
+    def get_context_segments(self, obj):
+        mappings = obj.context_mappings.all()
+        return [str(m.transcript_segment_id) for m in mappings]
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def trigger_ai_task_extraction_endpoint(request, meeting_id):
+    meeting = get_object_or_404(Meeting, id=meeting_id)
+    success = execute_structured_ai_extraction(str(meeting.id))
+
+    if success:
+        return Response({"status": "SUCCESS", "message": "Structured tasks parsed and saved successfully."}, status=200)
+    return Response({"status": "FAILURE", "message": "Extraction pipeline failed or transcript data was missing."}, status=500)
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def fetch_extracted_tasks_by_meeting(request, meeting_id):
+    meeting = get_object_or_404(Meeting, id=meeting_id)
+    tasks_queryset = meeting.tasks.all().prefetch_related('context_mappings')
+    serialized_data = ExtractedProjectTaskOutboundSerializer(tasks_queryset, many=True).data
+    return Response({"meeting_id": str(meeting.id), "tasks": serialized_data}, status=200)
