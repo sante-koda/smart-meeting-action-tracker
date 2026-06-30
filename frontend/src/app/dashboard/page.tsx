@@ -36,10 +36,10 @@ export default function KanbanDashboardPage() {
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, column: targetColumn } : t));
 
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/projects/${mockProjectId}/kanban/${taskId}/`, {
+      const response = await fetch(`/api/v1/projects/${mockProjectId}/kanban/${taskId}/`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kanban_column: targetColumn })
+        body: JSON.stringify({ column: targetColumn })
       });
 
       if (!response.ok) {

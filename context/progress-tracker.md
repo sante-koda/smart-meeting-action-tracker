@@ -9,7 +9,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Goal
 
-- Implement multi-tenant role-aware Kanban interface with RBAC, ProjectWorkspace/ProjectMembership models, and leader/member locked/unlocked states.
+- Fix kanban RBAC enforcement: NameError, cross-project create bypass, read-scope enforcement, PATCH payload alignment, meeting_id requirement for create.
 
 ## Completed
 
@@ -50,6 +50,7 @@ Update this file whenever the current phase, active feature, or implementation s
 ## In Progress
 
 - [x] Unit 10: Multi-Tenant Role-Aware Kanban Interface — migration 0008, ProjectWorkspace/ProjectMembership models, IsProjectLeaderOrReadOnly permission, KanbanBoardWorkspaceViewSet, kanban routes, KanbanDashboardPage frontend with role-based locked/unlocked states.
+- [ ] Rec 2: Fix kanban RBAC enforcement — NameError fix (ProjectWorkspace before ProjectTask), cross-project create bypass fix (URL-only project_id), read-scope enforcement (membership required for reads), kanban create meeting_id requirement, PATCH payload key alignment (column→kanban_column), relative API URL. 
 
 
 ## Open Questions

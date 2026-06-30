@@ -322,4 +322,11 @@ class KanbanBoardWorkspaceViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         project_id = self.kwargs.get('project_id')
         project = get_object_or_404(ProjectWorkspace, id=project_id)
-        serializer.save(project=project)
+        meeting_id = self.request.data.get('meeting_id')
+        if not meeting_id:
+            raise serializers.ValidationError({"meeting_id": "meeting_id is required for task creation."})
+        meeting = get_object_or_404(Meeting, id=meeting_id)
+        serializer.save(project=project, meeting=meeting)
+
+    def perform_update(self, serializer):
+        serializer.save()

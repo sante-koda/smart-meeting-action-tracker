@@ -30,6 +30,28 @@ class TranscriptSegment(models.Model):
     class Meta:
         ordering = ['start_time']
 
+class ProjectWorkspace(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'tenant_project_workspace'
+
+class ProjectMembership(models.Model):
+    ROLE_CHOICES = [
+        ('LEADER', 'Project Leader'),
+        ('MEMBER', 'Project Member'),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(ProjectWorkspace, on_delete=models.CASCADE, related_name='memberships')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_roles')
+    role = models.CharField(max_length=16, choices=ROLE_CHOICES)
+
+    class Meta:
+        db_table = 'tenant_project_membership'
+        unique_together = ('project', 'user')
+
 class ProjectTask(models.Model):
     KANBAN_COLUMN_CHOICES = [
         ('TODO', 'To Do'),
@@ -55,28 +77,6 @@ class ProjectTask(models.Model):
 
     class Meta:
         db_table = 'authentication_projecttask'
-
-class ProjectWorkspace(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=255)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = 'tenant_project_workspace'
-
-class ProjectMembership(models.Model):
-    ROLE_CHOICES = [
-        ('LEADER', 'Project Leader'),
-        ('MEMBER', 'Project Member'),
-    ]
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    project = models.ForeignKey(ProjectWorkspace, on_delete=models.CASCADE, related_name='memberships')
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_roles')
-    role = models.CharField(max_length=16, choices=ROLE_CHOICES)
-
-    class Meta:
-        db_table = 'tenant_project_membership'
-        unique_together = ('project', 'user')
 
 class ProjectTaskContextSegment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

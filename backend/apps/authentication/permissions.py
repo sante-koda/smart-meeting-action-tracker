@@ -9,14 +9,19 @@ class IsProjectLeaderOrReadOnly(permissions.BasePermission):
     message = "Access Denied: Project members are restricted from modifying task parameters."
 
     def has_permission(self, request, view):
-        if request.method in permissions.SAFE_METHODS:
-            return True
-
-        project_id = request.data.get('project_id') or view.kwargs.get('project_id')
+        project_id = view.kwargs.get('project_id')
         if not project_id:
             return False
 
-        return ProjectMembership.objects.filter(
+        has_membership = ProjectMembership.objects.filter(
+            project_id=project_id,
+            user=request.user
+        ).exists()
+
+        if request.method in permissions.SAFE_METHODS:
+            return has_membership
+
+        return has_membership and ProjectMembership.objects.filter(
             project_id=project_id,
             user=request.user,
             role='LEADER'
