@@ -1,10 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Inter } from "next/font/google";
 import { Database, ShieldCheck, ServerCrash } from "lucide-react";
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 interface DbStatusPayload {
   pgvector_registered: boolean;
@@ -32,7 +29,7 @@ export default function DatabaseVerificationPanel() {
   }, []);
 
   return (
-    <div className={`${inter.variable} font-sans min-h-screen bg-[#faf9f5] text-[#121414] p-8`}>
+    <div className="font-sans min-h-screen bg-[#faf9f5] text-[#121414] p-8">
       <div className="max-w-4xl mx-auto border border-[#e3e2df] bg-white p-8 rounded-none">
         
         {/* Metric Card Core Header Section */}

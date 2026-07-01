@@ -1,13 +1,16 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream, trigger_ai_task_extraction_endpoint, fetch_extracted_tasks_by_meeting, register_and_deduplicate_task_endpoint, manually_resolve_duplicate_hold_state, KanbanBoardWorkspaceViewSet, ConflictMergeContextAPIView, ConflictOverrideCommitAPIView, TaskEvidenceSubmissionAPIView, EvidenceDownloadAPIView, ProjectDashboardAPIView
+from apps.authentication.views import google_oauth_authenticate, media_subsystem_diagnostic_ping, initiate_meeting_analysis_job, query_meeting_analysis_status, invite_register, transcript_stream, trigger_ai_task_extraction_endpoint, fetch_extracted_tasks_by_meeting, register_and_deduplicate_task_endpoint, manually_resolve_duplicate_hold_state, KanbanBoardWorkspaceViewSet, ConflictMergeContextAPIView, ConflictOverrideCommitAPIView, TaskEvidenceSubmissionAPIView, EvidenceDownloadAPIView, ProjectDashboardAPIView, upload_meeting_audio_endpoint, create_invitation, list_invitations, revoke_invitation, accept_invitation, get_members, list_notifications, unread_notification_count, mark_notification_read, mark_all_notifications_read, delete_notification, notification_preferences, activity_feed, global_search, analytics_dashboard, analytics_charts, analytics_audit_logs, export_report, user_profile, user_preferences, project_settings, archive_item, archived_items, list_projects, list_user_meetings, list_all_tasks
+from apps.authentication.webhooks import clerk_webhook
 
 urlpatterns = [
+    path('api/v1/auth/webhook/', clerk_webhook, name='clerk_webhook'),
     path('api/v1/auth/google/', google_oauth_authenticate, name='auth_google_callback'),
     path('api/v1/auth/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/v1/auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/v1/auth/invite/register/', invite_register, name='invite_register'),
     path('api/v1/media/diagnostic/', media_subsystem_diagnostic_ping, name='media_diagnostic'),
+    path('api/v1/media/upload-audio/', upload_meeting_audio_endpoint, name='media_upload_audio'),
     path('api/v1/grid/dispatch/', initiate_meeting_analysis_job, name='grid_dispatch'),
     path('api/v1/grid/status/<uuid:meeting_id>/', query_meeting_analysis_status, name='grid_status'),
     path('api/v1/transcript/stream/<uuid:meeting_id>/', transcript_stream, name='transcript_stream'),
@@ -22,4 +25,29 @@ urlpatterns = [
     path('api/v1/tasks/<uuid:task_id>/submit-evidence/', TaskEvidenceSubmissionAPIView.as_view(), name='task_evidence_submission'),
     path('api/v1/evidence/<uuid:attachment_id>/download/', EvidenceDownloadAPIView.as_view(), name='evidence_download'),
     path('api/v1/projects/<uuid:project_id>/dashboard/', ProjectDashboardAPIView.as_view(), name='project_dashboard'),
+    path('api/v1/projects/<uuid:project_id>/invites/', create_invitation, name='create_invitation'),
+    path('api/v1/projects/<uuid:project_id>/invites/list/', list_invitations, name='list_invitations'),
+    path('api/v1/projects/<uuid:project_id>/invites/<uuid:invite_id>/', revoke_invitation, name='revoke_invitation'),
+    path('api/v1/projects/<uuid:project_id>/members/', get_members, name='get_members'),
+    path('api/v1/auth/invite/accept/', accept_invitation, name='accept_invitation'),
+    path('api/v1/notifications/', list_notifications, name='list_notifications'),
+    path('api/v1/notifications/unread-count/', unread_notification_count, name='unread_notification_count'),
+    path('api/v1/notifications/<uuid:notification_id>/read/', mark_notification_read, name='mark_notification_read'),
+    path('api/v1/notifications/mark-all-read/', mark_all_notifications_read, name='mark_all_notifications_read'),
+    path('api/v1/notifications/<uuid:notification_id>/', delete_notification, name='delete_notification'),
+    path('api/v1/notifications/preferences/', notification_preferences, name='notification_preferences'),
+    path('api/v1/activity-feed/', activity_feed, name='activity_feed'),
+    path('api/v1/search/', global_search, name='global_search'),
+    path('api/v1/analytics/dashboard/', analytics_dashboard, name='analytics_dashboard'),
+    path('api/v1/analytics/charts/', analytics_charts, name='analytics_charts'),
+    path('api/v1/analytics/audit-logs/', analytics_audit_logs, name='analytics_audit_logs'),
+    path('api/v1/analytics/export/', export_report, name='export_report'),
+    path('api/v1/profile/', user_profile, name='user_profile'),
+    path('api/v1/profile/preferences/', user_preferences, name='user_preferences'),
+    path('api/v1/projects/<uuid:project_id>/settings/', project_settings, name='project_settings'),
+    path('api/v1/archive/', archive_item, name='archive_item'),
+    path('api/v1/archive/list/', archived_items, name='archived_items'),
+    path('api/v1/projects/', list_projects, name='list_projects'),
+    path('api/v1/meetings/', list_user_meetings, name='list_user_meetings'),
+    path('api/v1/tasks/', list_all_tasks, name='list_all_tasks'),
 ]

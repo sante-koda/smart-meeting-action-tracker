@@ -23,6 +23,10 @@ const nextConfig = {
         source: "/api/:path*",
         destination: `${process.env.NEXT_PUBLIC_BACKEND_ORIGIN || "http://localhost:8000"}/api/:path*`,
       },
+      {
+        source: "/__clerk/:path*",
+        destination: "https://careful-sheep-70.clerk.accounts.dev/:path*",
+      },
     ];
   },
 };

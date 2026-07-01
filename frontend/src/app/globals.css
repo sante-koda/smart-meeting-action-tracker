@@ -1,3 +1,31 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    --background: theme('colors.theme.light.surface');
+    --foreground: theme('colors.theme.light.onSurface');
+    --card: theme('colors.theme.light.surfaceContainerLowest');
+    --card-foreground: theme('colors.theme.light.onSurface');
+    --primary: theme('colors.theme.light.primaryContainer');
+    --primary-foreground: #ffffff;
+    --muted-foreground: theme('colors.theme.light.onSurfaceVariant');
+    --border: theme('colors.theme.light.outline');
+    --radius-btn: theme('borderRadius.themeButtonLight');
+    --radius-card: theme('borderRadius.themeCardLight');
+  }
+
+  .dark {
+    --background: theme('colors.theme.dark.surface');
+    --foreground: theme('colors.theme.dark.onSurface');
+    --card: theme('colors.theme.dark.surfaceContainer');
+    --card-foreground: theme('colors.theme.dark.onSurface');
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --muted-foreground: theme('colors.theme.dark.onSurfaceVariant');
+    --border: theme('colors.theme.dark.borderSplit');
+    --radius-btn: theme('borderRadius.themeButtonDark');
+    --radius-card: theme('borderRadius.themeCardDark');
+  }
+}

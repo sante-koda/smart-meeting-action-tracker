@@ -22,7 +22,7 @@ export default function AITaskExtractionPanel({ meetingId }: ComponentProperties
 
   const fetchTasksPayload = async () => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/ai/tasks/${meetingId}/`);
+      const response = await fetch(`/api/v1/ai/tasks/${meetingId}/`);
       if (response.ok) {
         const payload = await response.json();
         setTasks(payload.tasks);
@@ -42,7 +42,7 @@ export default function AITaskExtractionPanel({ meetingId }: ComponentProperties
     setIsProcessing(true);
     setActionMessage("Running structure parsing engine checks...");
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/ai/extract/${meetingId}/`, {
+      const response = await fetch(`/api/v1/ai/extract/${meetingId}/`, {
         method: "POST",
       });
       const data = await response.json();

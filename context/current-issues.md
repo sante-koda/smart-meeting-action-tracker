@@ -5,86 +5,42 @@ read `context/AGENTS.md` before starting
 keep changes minimal and skip if an issue has already been resolved 
 
 ## issue 1
-The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
+Fix the dashboard header workspace selector logic. Currently, the top navbar displays a "failed to load project" string. We need to diagnose if this is a backend API issue, a frontend state handling bug, or both, and then implement a functional workspace switcher dropdown menu.
 
-## Issue description
-The endpoints `trigger_ai_task_extraction_endpoint` and `fetch_extracted_tasks_by_meeting` are `AllowAny` and do not enforce per-project access control.
+Please perform a full-stack diagnosis and fix using these steps:
 
-## Issue Context
-Other meeting-related endpoints (e.g., `transcript_stream`, `query_meeting_analysis_status`) require authentication and explicitly deny access when `meeting.project != request.user.project`.
+1. Step 1: Verify the Django Backend Endpoint
+   - Inspect the backend URL routing and views (e.g., check `backend/` apps, specifically `urls.py` and `views.py` matching the `/api/v1/projects/` path).
+   - Ensure the endpoint handles HTTP GET requests cleanly, authenticates the session/token correctly, and returns an array of serialized project models.
+   - Verify that if a user has no projects, it returns an empty array `[]` with a 200 OK status, rather than throwing a 404 or 500 Internal Server Error.
 
-## Fix Focus Areas
-- backend/apps/authentication/views.py[183-199]
- - Change permissions to `IsAuthenticated`.
- - Add the same project scoping check used elsewhere (`meeting.project != request.user.project` -> 403).
- - Consider returning 404 for non-owned meetings to reduce ID probing.
-- backend/apps/authentication/urls.py[14-15]
- - No route changes required, but ensure the updated view permissions are effective.
+2. Step 2: Trace the Next.js Frontend Request & State
+   - Locate where the string "failed to load project" is rendered (check layout files like `src/app/dashboard/layout.tsx` or header components).
+   - Look at the `fetch` block targeting `/api/v1/projects/`. Ensure that a failed network request, a non-200 response, or an empty dataset is caught gracefully via try/catch instead of breaking the layout state.
+   - Ensure a proper loading state (like a loading skeleton) is shown while the fetch operation is in-flight, instead of flashing the error message prematurely.
+
+3. Step 3: Implement the Workspace Dropdown Switcher UI
+   - Once the data pipeline is secure, replace the static text with an interactive workspace dropdown menu utilizing our standard Shadcn UI primitive (`@/components/ui/dropdown-menu`).
+   - The dropdown trigger button must display the current active project name alongside a subtle chevron icon (`lucide-react` ChevronDown).
+   - If no project is currently selected in the active state context, default to the first project returned in the workspace array.
+   - Map over the project array to populate the dropdown menu items. Selecting an item must trigger our state management handler (e.g., `setActiveProject(project)`) to dynamically update the active context space.
+
+4. Step 4: Visual Polish
+   - Ensure the dropdown matches our "Professional Trust" styling guidelines: apply a clean 1px border (`border-slate-200` or equivalent token), soft background transitions on hover, an explicit 8px corner radius (`rounded-md`), and standard Inter typography alignment.
+
+Ensure both the Next.js and Django environments compile and run cleanly without TypeScript or routing exceptions.
 
 ## issue 2
-The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
-## Issue description
-The extraction engine updates `meeting.processing_status` even though that field represents the meeting’s overall processing state for other pipelines (grid/transcription). On failure it also doesn’t write anything to `meeting.error_log`.
-
-## Issue Context
-- `processing_status` is returned to clients and used by the processing monitor.
-- The transcription/grid tasks explicitly set `processing_status` and populate `error_log`.
-
-## Fix Focus Areas
-- backend/apps/authentication/extraction_engine.py[90-103]
- - Stop overwriting `Meeting.processing_status` for task extraction, OR introduce a dedicated field such as `task_extraction_status` / `task_extraction_error_log`.
- - Persist exception details (either to `Meeting.error_log` if that field is intended, or to the new dedicated extraction error field).
-- backend/apps/meetings/models.py[6-23]
- - If separating state, add new status/error fields and migrate accordingly.
 
 ## issue 3
-The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
-## Issue description
-The mapping creation loop can attempt to insert the same `(project_task, transcript_segment)` pair multiple times when multiple quotes match the same segment.
-
-## Issue Context
-`ProjectTaskContextSegment` enforces uniqueness on `(project_task, transcript_segment)`.
-
-## Fix Focus Areas
-- backend/apps/authentication/extraction_engine.py[73-88]
- - Track a `set()` of matched `transcript_segment_id`s per task and only create each mapping once.
- - Alternatively, use `get_or_create(...)` or `bulk_create(..., ignore_conflicts=True)`.
- - Consider parsing the bracketed index (e.g. `"[3]"`) to map deterministically and avoid fuzzy `seg.text in quote` matching.
-- backend/apps/authentication/models.py[40-47]
- - Constraint is correct; fix should respect it.
 
 ## issue 4 
-The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
-## Issue description
-The new authentication migration references `meetings.meeting` but only depends on authentication migrations, leaving migration ordering undefined on a fresh database.
-
-## Issue Context
-`meetings.0001_initial` depends on `authentication.0001_initial`, so without an explicit dependency from `authentication.0005` to `meetings`, Django may schedule authentication migrations before meetings migrations.
-
-## Fix Focus Areas
-- backend/apps/authentication/migrations/0005_create_project_tasks_and_junction.py[7-9]
- - Add a dependency on the meetings app (e.g., `('meetings', '0002_add_processing_states')` or the appropriate latest).
- - (Optional) normalize `to='authentication.ProjectTask'` style to match existing generated migrations.
 
 ## issue 5 
-The issue below was found during a code review. Follow the provided context and guidance below and implement a solution
 
-## Issue description
-The endpoint performs a potentially long-running network call directly in the request/response cycle.
-
-## Issue Context
-The codebase already uses Celery for long-running meeting processing (`execute_async_meeting_processing_pipeline.delay`).
-
-## Fix Focus Areas
-- backend/apps/authentication/views.py[185-191]
- - Queue extraction work to a Celery task and return `202 Accepted` with a task/status reference.
-- backend/apps/authentication/extraction_engine.py[25-95]
- - Keep engine logic callable from a Celery task.
-- backend/apps/authentication/tasks.py[75-110]
- - Add a new `@shared_task` for structured AI extraction (parallel to existing processing tasks).
 
 ## issue 6
 

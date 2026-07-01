@@ -64,9 +64,15 @@ The platform uses distinct structural memory blocks based on data type, transact
 
 ### 4.1 Authentication Gateways
 
-User identity is established through secure JSON Web Tokens (JWT). The backend relies on a Django REST Framework authentication driver to issue long-lived, encrypted HttpOnly refresh cookies alongside short-lived, transient access tokens passed in standard `Authorization: Bearer` headers.
+User identity is established through **Clerk**. The frontend uses `@clerk/nextjs` for authentication flows (sign-in, sign-up, password reset, email verification, session management). Clerk JWTs are passed in standard `Authorization: Bearer` headers to the Django backend.
 
-Invitation execution tokens are fully bound by data-layer boundaries. When an internal member dispatches a project workspace invitation to an external university email address, the engine computes a secure, randomized UUIDv4 token linked directly to that string. The registration screen evaluates this specific URL parameter, automatically populating and disabling the email form input to block token hijacking or sign-up tampering.
+Django validates Clerk JWTs using Clerk's JWKS endpoint (`/.well-known/jwks.json`) with PyJWT and cryptography. The local User model maps `clerk_user_id` to SMAT's internal identity, enabling multi-tenant RBAC, project membership, and audit logging.
+
+Authentication responsibilities are split:
+- **Clerk** owns: registration, login, password management, MFA, sessions, email verification
+- **Django** owns: project membership, RBAC, workspace isolation, audit logging, API authorization
+
+Invitation tokens remain UUID-based within SMAT and are linked to the Clerk identity after signup via email matching.
 
 ### 4.2 Workspace Isolation & Resource Ownership
 

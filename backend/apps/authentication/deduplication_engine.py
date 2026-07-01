@@ -4,7 +4,8 @@ from typing import Optional, Tuple
 from django.conf import settings
 from django.db import transaction
 from pgvector.django import CosineDistance
-from apps.authentication.models import ProjectTask, Meeting
+from apps.authentication.models import ProjectTask
+from apps.meetings.models import Meeting
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,18 @@ def evaluate_and_persist_agile_task(
                     logger.warning(f"Deduplication pipeline collision matched! Redirection hold triggered for item: {title}")
                     is_duplicate_collision_detected = True
                     assigned_operational_status = 'DUPLICATE_HOLD'
+                    from apps.authentication.models import ProjectMembership
+                    from apps.authentication.signals import create_notification
+                    members = ProjectMembership.objects.filter(project=meeting.project, role='LEADER').select_related('user')
+                    for member in members:
+                        create_notification(
+                            user=member.user,
+                            notification_type='DUPLICATE_DETECTED',
+                            title='Duplicate Task Detected',
+                            message=f"Task '{title}' may be a duplicate of '{closest_match_query.title}'.",
+                            project=meeting.project,
+                            link=f"/dashboard/deduplication",
+                        )
 
             constructed_task_record = ProjectTask.objects.create(
                 meeting=meeting,

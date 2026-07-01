@@ -4,6 +4,7 @@ from typing import List
 from pydantic import BaseModel, Field
 import instructor
 from openai import OpenAI
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from apps.meetings.models import Meeting
 from apps.authentication.models import TranscriptSegment, ProjectTask, ProjectTaskContextSegment
@@ -25,7 +26,12 @@ class MeetingAgilePayloadSchema(BaseModel):
 def execute_structured_ai_extraction(meeting_id_str: str) -> bool:
     logger.info(f"Starting structured AI task extraction for meeting entry context reference: {meeting_id_str}")
 
-    base_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY", "mock-placeholder-key"))
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        raise ImproperlyConfigured(
+            "OPENAI_API_KEY is not set. AI extraction requires a valid OpenAI API key."
+        )
+    base_client = OpenAI(api_key=api_key)
     instructor_client = instructor.from_openai(base_client)
 
     try:
@@ -36,9 +42,11 @@ def execute_structured_ai_extraction(meeting_id_str: str) -> bool:
             logger.warning(f"No transcript database segments found for meeting reference: {meeting_id_str}")
             return False
 
+        segment_text_map = {seg.id: seg for seg in segments}
+
         context_block_lines = []
-        for index, seg in enumerate(segments):
-            context_block_lines.append(f"[{index}] {seg.speaker_label}: {seg.text}")
+        for seg in segments:
+            context_block_lines.append(f"{seg.speaker_label}: {seg.text}")
 
         compiled_transcript_context = "\n".join(context_block_lines)
 
@@ -47,8 +55,7 @@ def execute_structured_ai_extraction(meeting_id_str: str) -> bool:
             "Analyze the meeting transcript text blocks provided below and extract clear, actionable tasks.\n"
             "For each task, provide a descriptive title, a detailed description, and a list of assignees.\n"
             "You must provide verbatim quotes in the supporting_quote_strings field to justify each task.\n"
-            "Include the matching bracketed array prefix integer index (e.g. '[3]') inside the quote text "
-            "so the engine can safely map the task back to its underlying database segment model instance."
+            "Copy the quote text exactly as it appears in the transcript above."
         )
 
         extracted_payload: MeetingAgilePayloadSchema = instructor_client.chat.completions.create(
@@ -72,21 +79,17 @@ def execute_structured_ai_extraction(meeting_id_str: str) -> bool:
 
                 matched_segment_ids = set()
                 for quote in task_data.supporting_quote_strings:
-                    for idx, seg in enumerate(segments):
-                        if f"[{idx}]" in quote or seg.text in quote:
-                            if seg.id not in matched_segment_ids:
-                                ProjectTaskContextSegment.objects.create(
-                                    project_task=task_record,
-                                    transcript_segment=seg
-                                )
-                                matched_segment_ids.add(seg.id)
+                    quote_lower = quote.lower().strip()
+                    for seg_id, seg in segment_text_map.items():
+                        if seg_id in matched_segment_ids:
+                            continue
+                        if quote_lower and (quote_lower in seg.text.lower() or seg.text.lower() in quote_lower):
+                            ProjectTaskContextSegment.objects.create(
+                                project_task=task_record,
+                                transcript_segment=seg
+                            )
+                            matched_segment_ids.add(seg_id)
                             break
-
-                if not matched_segment_ids and segments:
-                    ProjectTaskContextSegment.objects.create(
-                        project_task=task_record,
-                        transcript_segment=segments[0]
-                    )
 
         logger.info(f"AI Task Extraction Engine completed successfully for meeting context: {meeting_id_str}")
         return True

@@ -24,7 +24,7 @@ export default function ProcessingMonitor() {
 
       pendingJobs.forEach(async (job) => {
         try {
-          const response = await fetch(`http://localhost:8000/api/v1/grid/status/${job.meeting_id}/`);
+          const response = await fetch(`/api/v1/grid/status/${job.meeting_id}/`);
           if (response.ok) {
             const freshData: GridJobState = await response.json();
             setActiveJobs((prev) => 
@@ -46,7 +46,7 @@ export default function ProcessingMonitor() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch("http://localhost:8000/api/v1/grid/dispatch/", {
+      const response = await fetch("/api/v1/grid/dispatch/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: syncLabelName })

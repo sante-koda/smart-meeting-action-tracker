@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import { UploadCloud, FileText, CheckCircle2, AlertOctagon, RefreshCw, HardDriveDownload } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@clerk/nextjs";
 
 const MAX_UPLOAD_SIZE = 25 * 1024 * 1024;
 
@@ -22,7 +22,7 @@ interface TaskEvidenceTrackerProps {
 }
 
 export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuccess }: TaskEvidenceTrackerProps) {
-  const { session } = useAuth();
+  const { getToken } = useAuth();
   const [activeFile, setActiveFile] = useState<File | null>(null);
   const [networkSyncing, setNetworkSyncing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -67,8 +67,9 @@ export function TaskEvidenceTracker({ taskId, historicalSubmissions, onUploadSuc
 
     try {
       const headers: Record<string, string> = {};
-      if (session) {
-        headers["Authorization"] = `Bearer ${session}`;
+      const token = await getToken();
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
       }
 
       const response = await fetch(`/api/v1/tasks/${taskId}/submit-evidence/`, {

@@ -5,5 +5,7 @@ export interface LocalAudioPayload {
   rawBlobSize: number;
   compressedBlobSize: number;
   audioBlob: Blob;
-  status: 'transcoded' | 'cached' | 'pending_sync';
+  title?: string;
+  meetingId?: string;
+  uploadStatus: 'idle' | 'uploading' | 'synced' | 'failed';
 }

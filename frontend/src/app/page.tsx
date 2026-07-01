@@ -1,13 +1,13 @@
-import { cookies } from "next/headers";
+import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import ExecutiveLandingPage from "@/components/ExecutiveLandingPage";
 
-export default function RootEntryPoint() {
-  const cookieStore = cookies();
-  const refreshToken = cookieStore.get("smat_refresh");
+export default async function RootEntryPoint() {
+  const { userId } = await auth();
 
-  if (refreshToken && refreshToken.value) {
+  if (userId) {
     redirect("/dashboard");
   }
 
-  redirect("/login");
+  return <ExecutiveLandingPage />;
 }

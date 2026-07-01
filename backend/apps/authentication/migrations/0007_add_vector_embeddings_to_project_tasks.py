@@ -1,38 +1,11 @@
-import pgvector.django
-from django.db import migrations, models
-from pgvector.django import HNSWIndex
+from django.db import migrations
+
 
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('authentication', '0006_create_project_tasks_and_junction'),
+        ('authentication', '0006_add_vector_embeddings_to_project_tasks'),
     ]
 
     operations = [
-        migrations.RunSQL(
-            sql="CREATE EXTENSION IF NOT EXISTS vector;",
-            reverse_sql="DROP EXTENSION IF EXISTS vector;"
-        ),
-        migrations.AddField(
-            model_name='projecttask',
-            name='status',
-            field=models.CharField(
-                max_length=32,
-                choices=[('ACTIVE', 'Active'), ('DUPLICATE_HOLD', 'Duplicate Hold'), ('RESOLVED_DISCARDED', 'Resolved Discarded')],
-                default='ACTIVE'
-            ),
-        ),
-        migrations.AddField(
-            model_name='projecttask',
-            name='embedding',
-            field=pgvector.django.VectorField(dimensions=384, null=True, blank=True),
-        ),
-        migrations.AddIndex(
-            model_name='projecttask',
-            index=HNSWIndex(
-                name='task_vector_hnsw_idx',
-                fields=['embedding'],
-                opclasses=['vector_cosine_ops'],
-            ),
-        ),
     ]

@@ -26,7 +26,7 @@ export default function TranscriptStreamView({ meetingId, isActiveContext }: Str
 
     const pullTextSegmentUpdates = async () => {
       try {
-        const networkResponse = await fetch(`http://localhost:8000/api/v1/transcript/stream/${meetingId}/`);
+        const networkResponse = await fetch(`/api/v1/transcript/stream/${meetingId}/`);
         if (!networkResponse.ok) throw new Error("Backend synchronization loop dropped connectivity.");
 
         const runtimePayload = await networkResponse.json();

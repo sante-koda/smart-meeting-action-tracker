@@ -19,8 +19,8 @@ export interface AboutContent {
 }
 
 export const LANDING_COPY_DECK = {
-  heroHeader: "Smart Meeting Action Tracker",
-  tagline: "High-Performance Executive Insight",
+  heroHeader: "Convert Voice to Agile Tasks",
+  tagline: "SMAT transforms messy meeting recordings into structured, validated backlogs. Stop scribbling notes—start shipping features with enterprise-grade precision.",
   cards: [
     {
       id: "strat-01",
@@ -48,25 +48,25 @@ export const LANDING_COPY_DECK = {
   features: [
     {
       id: "feat-01",
-      title: "AI-Driven Insights",
-      description: "Leverage machine learning models to surface actionable intelligence from your meeting data automatically."
+      title: "Semantic Action Recognition",
+      description: "SMAT doesn't just transcribe; it understands. Differentiates between suggestions and approvals, extracting only real commitments."
     },
     {
       id: "feat-02",
-      title: "Executive Dashboard",
-      description: "Real-time visibility into strategic initiatives with customizable KPIs and performance metrics."
+      title: "Contextual Awareness",
+      description: "Each extracted task carries its conversation context. Trace any action back to the exact meeting moment it was born from."
     },
     {
       id: "feat-03",
-      title: "Secure Collaboration",
-      description: "End-to-end encrypted communication channels with granular access controls for sensitive projects."
+      title: "Auto-Sync",
+      description: "Extracted tasks flow directly into your Kanban board. No manual entry, no context switching, no dropped assignments."
     }
   ] as FeatureItem[],
   about: {
-    heading: "About SMAT",
+    heading: "The Transcription-to-Agile Pipeline",
     paragraphs: [
-      "SMAT (Smart Meeting Action Tracker) is a high-performance executive platform designed to transform meeting outcomes into measurable business results. Built for enterprise leaders who demand precision, our system bridges the gap between strategic discussion and operational execution.",
-      "Founded on the principle that every meeting should produce clear, accountable action items, SMAT provides a unified command center for tracking initiatives across global teams. Our platform integrates seamlessly into existing workflows, ensuring that strategic momentum is never lost in translation."
+      "Four systematic steps from a spoken sentence to a developer's IDE. Built for clarity and developer velocity.",
+      "SMAT (Smart Meeting Action Tracker) is a high-performance executive platform designed to transform meeting outcomes into measurable business results. Built for enterprise leaders who demand precision, our system bridges the gap between strategic discussion and operational execution."
     ]
   } as AboutContent
 };

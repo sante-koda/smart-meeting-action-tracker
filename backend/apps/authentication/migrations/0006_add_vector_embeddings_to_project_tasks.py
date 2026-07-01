@@ -1,6 +1,6 @@
 import pgvector.django
 from django.db import migrations, models
-from pgvector.django import HNSWIndex
+from pgvector.django import HnswIndex as HNSWIndex
 
 
 class Migration(migrations.Migration):
